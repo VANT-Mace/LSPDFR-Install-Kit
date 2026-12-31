@@ -216,29 +216,50 @@ function Invoke-Installer($opts) {
     if ($LASTEXITCODE -ne 0) { throw 'That step did not finish. Fix the message above, then run this again.' }
 }
 
+# Takes OpenIV packages out of an archive without its folders, because those can make the path too long.
+# If there are none, it unpacks everything.
+function Expand-Packages($file, $dest) {
+    if ($file.Extension -eq '.zip') {
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $zip = [IO.Compression.ZipFile]::OpenRead($file.FullName)
+        try {
+            $n = 0
+            foreach ($e in $zip.Entries | Where-Object { $_.Name -like '*.oiv' }) {
+                $to = Join-Path $dest $e.Name; if (Test-Path -LiteralPath $to) { $n++; $to = Join-Path $dest "$n $($e.Name)" }
+                [IO.Compression.ZipFileExtensions]::ExtractToFile($e, $to)
+            }
+        } finally { $zip.Dispose() }
+        if (-not @(Get-ChildItem -LiteralPath $dest -File -Filter '*.oiv').Count) { Expand-Archive -LiteralPath $file.FullName -DestinationPath $dest -Force }
+        return
+    }
+    $z = @("$env:ProgramFiles\7-Zip\7z.exe", "${env:ProgramFiles(x86)}\7-Zip\7z.exe") | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+    if ($z) {
+        & $z e $file.FullName "-o$dest" '*.oiv' -r -aou -y | Out-Null
+        if (-not @(Get-ChildItem -LiteralPath $dest -File -Filter '*.oiv').Count) { & $z x $file.FullName "-o$dest" -y | Out-Null }
+        return
+    }
+    $tar = "$env:SystemRoot\System32\tar.exe"
+    if (Test-Path -LiteralPath $tar) { & $tar -xf $file.FullName -C $dest 2>$null }
+    if (-not @(Get-ChildItem -LiteralPath $dest -Recurse -File).Count) { throw 'Install 7-Zip (7-zip.org), then run this again.' }
+}
+
 # For sets that may also hold an OpenIV package or an add-on pack
 function Install-SetPlus($set) {
     if (Test-Done $set.Name) { Say "`n$($set.Name): already installed" Green; return }
     $src = Join-Path (Join-Path $KitRoot 'Downloads') $set.Folder
     Say "`n=== Installing: $($set.Name) ===" Cyan
     if ((Get-Archives $src).Count) { Invoke-Installer @{ Source = $src; Yes = $true; KeepIni = $true } }
-    $tmp = Join-Path ([IO.Path]::GetTempPath()) ('lspdfrkit-' + [guid]::NewGuid().ToString('N')); New-Item -ItemType Directory $tmp | Out-Null
+    $tmp = New-TempFolder
     try {
         $last = $set.Mods[-1]
         foreach ($f in Get-ChildItem -LiteralPath $src -File | Where-Object { $_.Name -match $last.Match }) {
-            if ($f.Extension -eq '.oiv') { Copy-Item -LiteralPath $f.FullName $tmp }
-            elseif ($f.Extension -eq '.zip') { Expand-Archive -LiteralPath $f.FullName -DestinationPath $tmp -Force }
-            else {
-                $z = @("$env:ProgramFiles\7-Zip\7z.exe", "${env:ProgramFiles(x86)}\7-Zip\7z.exe") | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
-                if (-not $z) { throw 'Install 7-Zip (7-zip.org), then run this again.' }
-                & $z x $f.FullName "-o$tmp" -y | Out-Null
-            }
+            if ($f.Extension -eq '.oiv') { Copy-Item -LiteralPath $f.FullName $tmp } else { Expand-Packages $f $tmp }
         }
         $oiv = @(Get-ChildItem -LiteralPath $tmp -Recurse -File -Filter '*.oiv' | Where-Object { $_.Name -notmatch 'uninstall|remove' })
         if ($oiv.Count) { $pick = 0; if ($oiv.Count -gt 1) { $pick = Ask-Choice 'Which package do you want?' @($oiv | ForEach-Object { $_.Name }) }; Install-Oiv $oiv[$pick].FullName }
         elseif (@(Get-ChildItem -LiteralPath $tmp -Recurse -File -Filter 'dlc.rpf').Count) { Install-Cars $src '' $false }
         elseif ($set.NeedsPackage) { throw "$($last.Name) has no OpenIV package inside, so it needs installing by hand. Its instructions are in the download." }
-    } finally { Remove-Item -LiteralPath $tmp -Recurse -Force }
+    } finally { Remove-TempFolder $tmp }
     Set-Done $set.Name
 }
 
@@ -518,7 +539,7 @@ function Update-Kit {
     catch { throw "Could not reach github.com/$repo. It has to be a public repo. ($($_.Exception.Message))" }
     if (-not (Test-Newer $latest $mine)) { Say "You have the newest version ($mine)." Green; return }
     if (-not (Ask-YesNo "Version $latest is out. You have $mine. Update now?")) { return }
-    $tmp = Join-Path ([IO.Path]::GetTempPath()) ('lspdfrkit-' + [guid]::NewGuid().ToString('N')); New-Item -ItemType Directory $tmp | Out-Null
+    $tmp = New-TempFolder
     try {
         Invoke-WebRequest "https://codeload.github.com/$repo/zip/refs/heads/main" -OutFile (Join-Path $tmp 'kit.zip') -UseBasicParsing
         Expand-Archive -LiteralPath (Join-Path $tmp 'kit.zip') -DestinationPath (Join-Path $tmp 'x')
@@ -540,7 +561,7 @@ function Update-Kit {
             throw "The kit was put back as it was. $($_.Exception.Message)"
         }
         foreach ($d in $done) { if ($d.Had) { try { Remove-Item -LiteralPath "$($d.To).old" -Force } catch {} } }
-    } finally { Remove-Item -LiteralPath $tmp -Recurse -Force }
+    } finally { Remove-TempFolder $tmp }
     Say "Updated to $latest." Green
     if ($script:InWindow) { Send-Line @('RESTART') } else { Say 'Open the kit again to use it.' }
 }
