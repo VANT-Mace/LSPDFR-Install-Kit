@@ -1,0 +1,889 @@
+# Pulls what can be pulled directly (GitHub), opens the official page for the rest,
+# picks up each file when your browser finishes, then runs the installer.
+param([ValidateSet('', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15')][string]$Stage = '', [ValidateSet('', '1', '2')][string]$VoiceMod = '', [string]$GamePath, [string]$WatchFolder, [switch]$NoBrowser, [int]$TimeoutMinutes = 20)
+$ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'
+try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch {}
+$lc = 'https://www.lcpdfr.com/downloads/gta5mods'
+$core = @{ Name = 'LSPDFR'; Folder = '1-LSPDFR'; Mods = @(
+    @{ Name = 'LSPD First Response'; Match = '^(?!.*(kit|log|keys)).*(lspdfr|lspd.?first)'; Page = "$lc/g17media/7792-lspd-first-response/"; Tip = 'Choose LEGACY, MANUAL INSTALL.' }) }
+$plugins = @{ Name = 'Plugins and CAD'; Folder = '2-Plugins'; Mods = @(
+    @{ Name = 'LemonUI'; Match = 'lemonui'; Repo = 'LemonUIbyLemon/LemonUI'; Tag = 'v2.2'; Page = 'https://github.com/LemonUIbyLemon/LemonUI/releases/tag/v2.2' },
+    @{ Name = 'MDT Pro (CAD)'; Match = 'mdt.?pro'; Repo = 'stocky789/MDT-Pro'; Page = 'https://github.com/stocky789/MDT-Pro/releases/latest' },
+    @{ Name = 'Policing Redefined'; Match = '^(?!.*dispatch).*policing.?redefined'; Page = "$lc/scripts/52191-policing-redefined/" },
+    @{ Name = 'Damage Tracker Framework'; Match = 'damage.?track'; Page = "$lc/scripts/42767-damage-tracker-framework/"; Tip = 'Policing Redefined will not load without this.' },
+    @{ Name = 'Callout Interface'; Match = 'callout.?interface'; Page = "$lc/scripts/37828-callout-interface/"; Tip = 'MDT Pro needs a file from this one.' },
+    @{ Name = 'UnitedCallouts'; Match = 'united.?callouts'; Page = "$lc/scripts/20730-unitedcallouts/" }) }
+$lights = @{ Name = 'Emergency lighting'; Folder = '3-Lighting'; Mods = @(
+    @{ Name = 'ScriptHookV'; Match = 'script.?hook.?v(?!.?dot)'; Page = 'https://www.dev-c.com/gtav/scripthookv/'; Tip = 'Scroll down to the download button.' },
+    @{ Name = 'ELS'; Match = '^(?!.*(pack|advanced)).*(\bels\b|emergency.?light)'; Page = "$lc/scripts/13865-emergency-lighting-system/"; Tip = 'This page has two files. Get ELS 1.05 only. Skip the AdvancedHookV file, it crashes on this game version.' }) }
+$limits = @{ Name = 'Memory limits'; Folder = '3b-Limits'; Mods = @($lights.Mods[0],
+    @{ Name = 'HeapAdjuster'; Match = 'heap.?adjust|heap.?limit'; Page = 'https://www.nexusmods.com/gta5/mods/2696'; Tip = 'Nexus needs a free account. This stops the out of game memory crash.' },
+    @{ Name = 'Packfile Limit Adjuster'; Match = 'packfile'; Page = 'https://www.gta5-mods.com/tools/packfile-limit-adjuster' }) }
+$carset = @{ Name = 'Police cars'; Folder = '4-Cars'; Mods = @(
+    @{ Name = 'BCSO car pack'; Match = 'bcso'; Page = "$lc/vehiclemodels/49415-els-bcso-pack-addonreplace/" }) }
+$shv = $lights.Mods[0]
+$shvdn = @{ Name = 'ScriptHookVDotNet'; Match = 'script.?hook.?v.?dot.?net'; Repo = 'scripthookvdotnet/scripthookvdotnet-nightly'; Page = 'https://github.com/scripthookvdotnet/scripthookvdotnet-nightly/releases/latest' }
+$traffic = @{ Name = 'Traffic AI'; Folder = '5-Traffic'; Mods = @($shv, $shvdn,
+    @{ Name = 'Real Traffic AI'; Match = 'real.?traffic'; Page = 'https://www.nexusmods.com/gta5/mods/1606'; Tip = 'Nexus needs a free account.' }) }
+$callouts = @(
+    @{ Name = 'SuperCallouts'; Folder = '8-SuperCallouts'; Label = 'SuperCallouts (36 calls)'; Mods = @(
+        @{ Name = 'SuperCallouts'; Match = 'super.?callouts'; Page = "$lc/scripts/23995-supercallouts/" }) },
+    @{ Name = 'TACSIMS Casual Callouts'; Folder = '9-TACSIMS'; Label = 'TACSIMS (rural, Sandy Shores)'; Mods = @(
+        @{ Name = 'TACSIMS Casual Callouts'; Match = 'tacsims|casual.?callouts'; Page = "$lc/scripts/51062-tacsims-casual-callouts/" }) },
+    @{ Name = 'MCCallouts'; Folder = '10-MCCallouts'; Label = 'MCCallouts (longer calls, also installs helper mods)'; Mods = @($shv, $shvdn, $plugins.Mods[0],
+        @{ Name = 'Enable All Interiors'; Match = 'enable.?all.?int'; Page = 'https://www.gta5-mods.com/scripts/enable-all-interiors-wip' },
+        @{ Name = 'MCCallouts'; Match = 'mc.?callouts'; Page = "$lc/scripts/47079-mccallouts/" }) })
+$minimap = @{ Name = 'Street-name map'; Folder = '11-Minimap'; Mods = @($shv, $shvdn,
+    @{ Name = 'RadarZoom'; Match = 'radar.?zoom'; Page = 'https://www.gta5-mods.com/scripts/radar-zoom-net' },
+    @{ Name = 'Callout Interface'; Match = 'callout.?interface'; Page = "$lc/scripts/37828-callout-interface/" },
+    @{ Name = 'Street name and postal map'; Match = 'priest|street.?name|postal'; Page = "$lc/datafile/53866-priest0802s-original-street-names-with-postal-numbers-map/" }) }
+$location = @{ Name = 'Location display'; Folder = '12-Location'; Mods = @($shv,
+    @{ Name = 'Packfile Limit Adjuster'; Match = 'packfile'; Page = 'https://www.gta5-mods.com/tools/packfile-limit-adjuster' },
+    @{ Name = 'SimpleHUD'; Match = 'simple.?hud'; Page = "$lc/scripts/39944-simplehud/" }) }
+$forest = @{ Name = 'Forest map'; Folder = '13-Forest'; Mods = @($shv, $shvdn,
+    @{ Name = 'Forests of San Andreas'; Match = 'forest|fosa'; Page = 'https://www.gta5-mods.com/maps/forests-of-san-andreas-revised'; Tip = 'Get the file ending in -SP (single-player).' }) }
+$exts = '.zip', '.rar', '.7z', '.oiv'
+$voice = @(
+    @{ Name = 'AIDispatch'; Folder = '6-AIDispatch'; Files = 'ai.?dispatch'; Keys = @('https://aistudio.google.com/'); Mods = @(
+        @{ Name = 'AIDispatch'; Match = 'ai.?dispatch'; Page = "$lc/scripts/54324-aidispatch-for-policing-redefined/" }) },
+    @{ Name = 'BlueLine Realism'; Folder = '7-BlueLineRealism'; Files = '^blr|blue.?line'; Keys = @('https://aistudio.google.com/', 'https://console.groq.com/keys'); Mods = @(
+        @{ Name = 'BlueLine Realism'; Match = 'blr|blue.?line'; Page = 'https://www.patreon.com/bluelinevibes/posts/blueline-realism-165406925'; Tip = 'This one is paid. Buy it or sign in to Patreon, then download it there.' }) })
+$realism = @(
+    @{ Name = 'Riskier Traffic Stops'; Folder = '14-RiskierStops'; Label = 'Riskier Traffic Stops (some drivers run, fight or shoot)'; Mods = @(
+        @{ Name = 'Riskier Traffic Stops'; Match = 'riskier'; Page = "$lc/scripts/44036-riskier-traffic-stops/" }) },
+    @{ Name = 'Spotlight'; Folder = '15-Spotlight'; Label = 'Spotlight (press I to turn it on)'; Mods = @(
+        @{ Name = 'Spotlight'; Match = 'spotlight'; Page = "$lc/scripts/7922-spotlight/" }) },
+    @{ Name = 'Siren cutoff'; Folder = '16-SirenCutoff'; Label = 'Siren cutoff (siren stops when you get out)'; Mods = @(
+        @{ Name = 'SmartSirenCutout'; Match = 'smart.?siren'; Page = "$lc/scripts/55892-smartsirencutout/" }) },
+    @{ Name = 'Deadly Weapons'; Folder = '17-DeadlyWeapons'; Label = 'Deadly Weapons (getting shot is serious)'; Mods = @(
+        ($plugins.Mods | Where-Object { $_.Name -eq 'Damage Tracker Framework' }),
+        @{ Name = 'Deadly Weapons'; Match = 'deadly.?weapon'; Page = "$lc/scripts/27453-deadly-weapons/"; Tip = 'If it offers two versions, choose the LSPDFR one, not RPH.' }) },
+    @{ Name = 'Ambient events'; Folder = '18-AmbientEvents'; Label = 'Immersive Ambient Events (more going on between calls)'; Mods = @(
+        @{ Name = 'Immersive Ambient Events'; Match = 'immersive.?ambient'; Page = "$lc/scripts/44840-immersive-ambient-events/"; Tip = 'Use the normal download, not LML.' }) },
+    @{ Name = 'Uniforms'; Folder = '19-Uniforms'; Label = 'EUP uniforms (1.8 GB, installs through OpenIV)'; NeedsPackage = $true; Mods = @(
+        @{ Name = 'EUP Menu'; Match = 'eup.?menu'; Page = "$lc/scripts/13245-eup-menu/" },
+        @{ Name = 'EUP Law and Order'; Match = 'eup(?!.?menu)|law.{0,5}order'; Page = 'https://www.lcpdfr.com/files/file/8151-emergency-uniforms-pack/'; Tip = 'Choose the OIV version, not LML. It is 1.8 GB.'; Minutes = 120 }) })
+$voiceFiles = 'grammar.?police|vocal.?dispatch|nexus.?dispatch|dynamic.?dispatch|ai.?dispatch|^blr|blue.?line'
+. (Join-Path $PSScriptRoot 'Common.ps1')
+
+function Get-DownloadsFolder {
+    if ($WatchFolder) { return $WatchFolder }
+    try {
+        $p = (Get-ItemProperty 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders').'{374DE290-123F-4565-9164-39C4925E467B}'
+        $p = [Environment]::ExpandEnvironmentVariables($p); if ($p -and (Test-Path -LiteralPath $p)) { return $p }
+    } catch {}
+    return (Join-Path $HOME 'Downloads')
+}
+
+function Get-Archives($folder) { @(Get-ChildItem -LiteralPath $folder -File | Where-Object { '.zip', '.rar', '.7z' -contains $_.Extension }) }
+
+# Other copies of this kit on this PC, newest first
+function Get-OldKits {
+    if ($null -ne $script:oldKits) { return $script:oldKits }
+    $here = (Get-Item -LiteralPath $KitRoot).FullName
+    $up = Split-Path $here -Parent
+    $roots = @((Get-DownloadsFolder), [Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('MyDocuments'), $up, $(if ($up) { Split-Path $up -Parent }), $GamePath)
+    $found = @{}
+    foreach ($r in $roots | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -Unique) {
+        $level = @(Get-Item -LiteralPath $r -Force)
+        foreach ($depth in 0..2) {
+            foreach ($d in $level) {
+                if ($d.FullName -ne $here -and ((Test-Path -LiteralPath (Join-Path $d.FullName 'Install-LSPDFR.ps1')) -or (Test-Path -LiteralPath ([IO.Path]::Combine($d.FullName, 'files', 'Install-LSPDFR.ps1')))) -and (Test-Path -LiteralPath (Join-Path $d.FullName 'Downloads'))) { $found[$d.FullName] = $d }
+            }
+            if ($depth -lt 2) { $level = @($level | ForEach-Object { Get-ChildItem -LiteralPath $_.FullName -Directory -ErrorAction SilentlyContinue }) }
+        }
+    }
+    $script:oldKits = @($found.Values | Sort-Object { (Get-Item -LiteralPath (Join-Path $_.FullName 'Downloads')).LastWriteTime } -Descending | ForEach-Object { $_.FullName })
+    return $script:oldKits
+}
+
+function Copy-Whole($file, $dest) {
+    $to = Join-Path $dest $file.Name
+    Copy-Item -LiteralPath $file.FullName "$to.part" -Force; Move-Item -LiteralPath "$to.part" $to -Force
+}
+
+# Copies one mod's download out of an older kit. The older kit is left as it is.
+function Get-FromOldKit($m, $dest) {
+    foreach ($k in Get-OldKits) {
+        $f = Get-ChildItem -LiteralPath (Join-Path $k 'Downloads') -Recurse -File | Where-Object { $_.Length -gt 0 -and $exts -contains $_.Extension -and $_.Name -match $m.Match } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+        if ($f) { Copy-Whole $f $dest; return $f.Name }
+    }
+}
+
+# Brings over everything an older kit already downloaded
+function Import-OldKits {
+    if (-not @(Get-OldKits).Count) { return }
+    $mine = Join-Path $KitRoot 'Downloads'; $got = 0
+    foreach ($set in @($core, $plugins, $lights, $limits, $carset, $traffic, $minimap, $location, $forest) + $callouts + $realism) {
+        $dest = Join-Path $mine $set.Folder
+        foreach ($m in $set.Mods) {
+            if (Get-ChildItem -LiteralPath $mine -Recurse -File | Where-Object { $exts -contains $_.Extension -and $_.Name -match $m.Match }) { continue }
+            New-Item -ItemType Directory -Force $dest | Out-Null
+            $n = Get-FromOldKit $m $dest
+            if ($n) { if (-not $got) { Say 'Found an older copy of this kit. Copying its downloads...' Cyan }; $got++; Say "  $n" }
+        }
+    }
+    if ($got) { Say "Copied $got files from the older kit.`n" Green }
+}
+
+# Car packs you had put in an older kit's Cars folder
+function Import-OldCars {
+    $cars = Join-Path $KitRoot 'Cars'; $new = @(); $seen = @{}
+    foreach ($k in Get-OldKits) {
+        $c = Join-Path $k 'Cars'; if (-not (Test-Path -LiteralPath $c)) { continue }
+        foreach ($f in Get-Archives $c) { if (-not $seen[$f.Name] -and -not (Test-Path -LiteralPath (Join-Path $cars $f.Name))) { $seen[$f.Name] = $true; $new += $f } }
+    }
+    if ($new.Count -and (Ask-YesNo "Also use the car packs from your older kit: $(($new | ForEach-Object { $_.Name }) -join ', ')?")) { foreach ($f in $new) { Copy-Whole $f $cars } }
+}
+
+function Get-FromGitHub($m, $dest) {
+    $tail = 'latest'; if ($m.Tag) { $tail = "tags/$($m.Tag)" }
+    $r = Invoke-RestMethod "https://api.github.com/repos/$($m.Repo)/releases/$tail" -Headers @{ 'User-Agent' = 'LSPDFR-Setup-Kit' }
+    $a = @($r.assets | Where-Object { $exts -contains [IO.Path]::GetExtension($_.name) })
+    if ($a.Count -gt 1) { $a = @($a | Where-Object { $_.name -match $m.Match }) }
+    if ($a.Count -ne 1) { throw 'could not tell which release file to use' }
+    $out = Join-Path $dest ([IO.Path]::GetFileName($a[0].name))
+    # Keep a recognizable name so the installer sorts it correctly
+    if ($a[0].name -notmatch $m.Match) { $out = Join-Path $dest (($m.Repo -split '/')[1] + [IO.Path]::GetExtension($a[0].name)) }
+    Invoke-WebRequest $a[0].browser_download_url -OutFile "$out.part" -UseBasicParsing
+    if ($a[0].digest -match '^sha256:(.+)$' -and (Get-FileHash -LiteralPath "$out.part" -Algorithm SHA256).Hash -ne $Matches[1]) {
+        Remove-Item -LiteralPath "$out.part"; throw 'the download did not match its checksum'
+    }
+    Move-Item -LiteralPath "$out.part" $out -Force
+    Say "  Downloaded $($r.tag_name) from GitHub" Green
+}
+
+function Get-FromBrowser($m, $dest) {
+    $watch = Get-DownloadsFolder
+    $before = @{}; Get-ChildItem -LiteralPath $watch -File | ForEach-Object { $before[$_.FullName] = $_.LastWriteTimeUtc }
+    if ($m.Tip) { Say "  $($m.Tip)" Yellow }
+    Say "  Opening its page. Click download there. Watching $watch $(if (-not $script:InWindow) { '(press S to skip)' })"
+    if (-not $NoBrowser) { Start-Process $m.Page }
+    $end = (Get-Date).AddMinutes([Math]::Max($TimeoutMinutes, [int]$m.Minutes))
+    while ((Get-Date) -lt $end) {
+        Start-Sleep -Seconds 1
+        if (Test-Skip) { Say '  Skipped' Yellow; return $false }
+        $new = Get-ChildItem -LiteralPath $watch -File | Where-Object { $exts -contains $_.Extension -and $_.Length -gt 0 -and
+            (-not $before.ContainsKey($_.FullName) -or $before[$_.FullName] -ne $_.LastWriteTimeUtc) } | Select-Object -First 1
+        if (-not $new) { continue }
+        $size = $new.Length; Start-Sleep -Seconds 2; $new.Refresh()
+        if (-not $new.Exists -or $new.Length -ne $size) { continue }
+        try { $s = [IO.File]::Open($new.FullName, 'Open', 'Read', 'None'); $s.Close() } catch { continue }
+        $name = $new.Name
+        if ($name -notmatch $m.Match) {
+            if (-not (Ask-YesNo "  Is '$name' the $($m.Name) download?")) { $before[$new.FullName] = $new.LastWriteTimeUtc; continue }
+            $name = "$($m.Name) - $name"
+        }
+        Copy-Item -LiteralPath $new.FullName (Join-Path $dest $name) -Force
+        Say "  Got $($new.Name)" Green; return $true
+    }
+    Say '  Timed out' Yellow; return $false
+}
+
+function Get-Set($set) {
+    $dest = Join-Path (Join-Path $KitRoot 'Downloads') $set.Folder
+    New-Item -ItemType Directory -Force $dest | Out-Null
+    $missing = @()
+    foreach ($m in $set.Mods) {
+        Say "`n$($m.Name)" Cyan
+        if (Get-ChildItem -LiteralPath $dest -File | Where-Object { $exts -contains $_.Extension -and $_.Name -match $m.Match }) { Say '  Already downloaded' Green; continue }
+        # Another step may have downloaded it already
+        $have = Get-ChildItem -LiteralPath (Join-Path $KitRoot 'Downloads') -Recurse -File | Where-Object { $exts -contains $_.Extension -and $_.Name -match $m.Match } | Select-Object -First 1
+        if ($have) { Copy-Item -LiteralPath $have.FullName $dest; Say '  Already downloaded' Green; continue }
+        $have = $null; if (-not $script:wantNewest) { $have = Get-FromOldKit $m $dest }
+        if ($have) { Say "  Using $have from your older kit" Green; continue }
+        # Or it may still be in the Windows Downloads folder
+        $have = Get-ChildItem -LiteralPath (Get-DownloadsFolder) -File | Where-Object { $exts -contains $_.Extension -and $_.Name -match $m.Match } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+        if ($have -and -not $script:wantNewest -and (Ask-YesNo "Use $($have.Name) from your Downloads folder?")) { Copy-Item -LiteralPath $have.FullName $dest; Say '  Using it' Green; continue }
+        if ($m.Repo) {
+            try { Get-FromGitHub $m $dest; continue } catch { Say "  GitHub download failed: $($_.Exception.Message)" Yellow }
+        }
+        Start-Waiting $m.Name
+        $ok = Get-FromBrowser $m $dest
+        Stop-Waiting
+        if (-not $ok) { $missing += $m.Name }
+    }
+    if ($missing.Count) { throw "Still missing: $($missing -join ', '). Run this again; it keeps what you already have." }
+}
+
+$script:progress = Join-Path $KitRoot 'progress.txt'
+function Test-Done($n) { (Test-Path -LiteralPath $script:progress) -and (@(Get-Content -LiteralPath $script:progress) -contains $n) }
+function Set-Done($n) { if (-not (Test-Done $n)) { Add-Content -LiteralPath $script:progress -Value $n } }
+
+function Invoke-Installer($opts) {
+    $global:LASTEXITCODE = 0
+    & $installer @pass @opts
+    if ($LASTEXITCODE -ne 0) { throw 'That step did not finish. Fix the message above, then run this again.' }
+}
+
+# For sets that may also hold an OpenIV package or an add-on pack
+function Install-SetPlus($set) {
+    if (Test-Done $set.Name) { Say "`n$($set.Name): already installed" Green; return }
+    $src = Join-Path (Join-Path $KitRoot 'Downloads') $set.Folder
+    Say "`n=== Installing: $($set.Name) ===" Cyan
+    if ((Get-Archives $src).Count) { Invoke-Installer @{ Source = $src; Yes = $true; KeepIni = $true } }
+    $tmp = Join-Path ([IO.Path]::GetTempPath()) ('lspdfrkit-' + [guid]::NewGuid().ToString('N')); New-Item -ItemType Directory $tmp | Out-Null
+    try {
+        $last = $set.Mods[-1]
+        foreach ($f in Get-ChildItem -LiteralPath $src -File | Where-Object { $_.Name -match $last.Match }) {
+            if ($f.Extension -eq '.oiv') { Copy-Item -LiteralPath $f.FullName $tmp }
+            elseif ($f.Extension -eq '.zip') { Expand-Archive -LiteralPath $f.FullName -DestinationPath $tmp -Force }
+            else {
+                $z = @("$env:ProgramFiles\7-Zip\7z.exe", "${env:ProgramFiles(x86)}\7-Zip\7z.exe") | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+                if (-not $z) { throw 'Install 7-Zip (7-zip.org), then run this again.' }
+                & $z x $f.FullName "-o$tmp" -y | Out-Null
+            }
+        }
+        $oiv = @(Get-ChildItem -LiteralPath $tmp -Recurse -File -Filter '*.oiv' | Where-Object { $_.Name -notmatch 'uninstall|remove' })
+        if ($oiv.Count) { $pick = 0; if ($oiv.Count -gt 1) { $pick = Ask-Choice 'Which package do you want?' @($oiv | ForEach-Object { $_.Name }) }; Install-Oiv $oiv[$pick].FullName }
+        elseif (@(Get-ChildItem -LiteralPath $tmp -Recurse -File -Filter 'dlc.rpf').Count) { Install-Cars $src '' $false }
+        elseif ($set.NeedsPackage) { throw "$($last.Name) has no OpenIV package inside, so it needs installing by hand. Its instructions are in the download." }
+    } finally { Remove-Item -LiteralPath $tmp -Recurse -Force }
+    Set-Done $set.Name
+}
+
+function Get-FileStamps($rels) {
+    ($rels | ForEach-Object { $f = Join-Path $pass.GamePath $_; if (Test-Path -LiteralPath $f) { $i = Get-Item -LiteralPath $f; "$_|$($i.Length)|$($i.LastWriteTimeUtc.Ticks)" } else { "$_|none" } }) -join ';'
+}
+
+# Reads what the package will change, backs that up, then hands it to OpenIV.
+function Install-Oiv($path) {
+    Wait-OpenIV
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $zip = [IO.Compression.ZipFile]::OpenRead($path)
+    try {
+        $e = $zip.Entries | Where-Object { $_.FullName -eq 'assembly.xml' } | Select-Object -First 1
+        if (-not $e) { throw 'That is not a working OpenIV package.' }
+        $d = New-Object Xml.XmlDocument; $st = $e.Open(); try { $d.Load($st) } finally { $st.Close() }
+    } finally { $zip.Dispose() }
+    $rels = @()
+    foreach ($n in $d.SelectNodes('/package/content/archive[@path]')) { $rels += 'mods/' + $n.GetAttribute('path') }
+    foreach ($n in $d.SelectNodes('/package/content/add')) { $t = $n.InnerText.Trim(); $rels += "mods/$t"; $rels += $t }
+    $rels = @($rels | Where-Object { $_ -notmatch '\.\.|:' } | ForEach-Object { [IO.Path]::Combine([string[]]@($_ -split '[\\/]+' | Where-Object { $_ })) } | Select-Object -Unique)
+    if (-not $rels.Count) { $rels = @([IO.Path]::Combine('mods', 'update', 'update.rpf')) }
+    Invoke-Installer @{ Track = $rels }
+    $keep = Join-Path $KitRoot (Split-Path $path -Leaf); Copy-Item -LiteralPath $path $keep -Force
+    $before = Get-FileStamps $rels
+    Say "`nOpenIV will open an installer. Click Install, and choose the MODS FOLDER." Yellow
+    Say "If it does not open: in OpenIV, Tools > Package Installer, and pick $keep"
+    while ($true) {
+        if (-not $NoBrowser) { try { Start-Process $keep } catch {} }
+        Ask-Continue 'Press Enter here once OpenIV says it is finished'
+        if ((Get-FileStamps $rels) -ne $before) { break }
+        Say 'Nothing changed in the mods folder, so it is not installed yet.' Yellow
+        if (-not (Ask-YesNo 'Try again?')) { throw 'Not finished. Run this again to continue.' }
+    }
+    Remove-Item -LiteralPath $keep -Force
+    if ($d.OuterXml -match 'gameconfig' -and (Test-Path -LiteralPath ([IO.Path]::Combine($pass.GamePath, 'mods', 'update', 'update.rpf')))) {
+        $cfg = Get-GameConfig
+        if ($cfg) {
+            Say "`nThat package has its own gameconfig, which can be too old for your game. OpenIV will open once more to put the right one back. Choose the MODS FOLDER." Yellow
+            $fix = Join-Path $KitRoot 'Install-Gameconfig.oiv'; New-CarPackage @() $cfg $fix
+            if (-not $NoBrowser) { try { Start-Process $fix } catch {} }
+            Ask-Continue 'Press Enter here once OpenIV says it is finished'
+            Remove-Item -LiteralPath $fix -Force
+        }
+    }
+}
+
+function Assert-Base {
+    if (-not (Test-Path -LiteralPath ([IO.Path]::Combine($pass.GamePath, 'plugins', 'LSPDFR', 'PolicingRedefined.dll')))) { throw 'Install LSPDFR, plugins and CAD first.' }
+}
+
+function Set-ReloadKey {
+    # Enable All Interiors loads its maps when the script reload key is pressed
+    $f = Join-Path $pass.GamePath 'ScriptHookVDotNet.ini'
+    if (-not (Test-Path -LiteralPath $f)) { return }
+    $t = [IO.File]::ReadAllText($f); $n = [regex]::Replace($t, '(?m)^(ReloadKey(?:Binding)?)[ \t]*=.*?(\r?)$', '$1=Insert$2')
+    if ($n -ne $t) { Invoke-Installer @{ Track = @('ScriptHookVDotNet.ini') }; [IO.File]::WriteAllText($f, $n) }
+}
+
+function Install-Set($set, $extra = @{}) {
+    if (Test-Done $set.Name) { Say "`n$($set.Name): already installed" Green; return }
+    Say "`n=== Installing: $($set.Name) ===" Cyan
+    Invoke-Installer (@{ Source = (Join-Path (Join-Path $KitRoot 'Downloads') $set.Folder); Yes = $true; Only = (($set.Mods | ForEach-Object { "($($_.Match))" }) -join '|') } + $extra)
+    Set-Done $set.Name
+}
+
+function Clear-Done($n) {
+    if (Test-Path -LiteralPath $script:progress) { [IO.File]::WriteAllLines($script:progress, [string[]]@(Get-Content -LiteralPath $script:progress | Where-Object { $_ -ne $n })) }
+}
+
+function Add-Voice($set) {
+    $dir = [IO.Path]::Combine($pass.GamePath, 'plugins', 'LSPDFR')
+    if (-not (Test-Path -LiteralPath (Join-Path $dir 'PolicingRedefined.dll'))) { throw 'Run option 1 or 2 first. AI dispatch needs LSPDFR and Policing Redefined.' }
+    if (Test-Done $set.Name) {
+        if (-not (Ask-YesNo "$($set.Name) is already installed. Download the newest version?")) { return }
+        $old = Join-Path (Join-Path $KitRoot 'Downloads') $set.Folder
+        if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Recurse -Force }
+        Clear-Done $set.Name; $script:wantNewest = $true
+    }
+    Get-Set $set
+    # Only one voice mod can listen at a time
+    $others = @(Get-ChildItem -LiteralPath $dir -File -Filter '*.dll' | Where-Object { $_.BaseName -match $voiceFiles -and $_.BaseName -notmatch $set.Files })
+    if ($others.Count) {
+        Say "`nFound another voice mod: $($others.Name -join ', ')" Yellow
+        if (-not (Ask-YesNo 'Only one should run at a time. Turn it off? Your settings are kept')) { throw 'Nothing was installed. Turn off the other voice mod first.' }
+        Invoke-Installer @{ Disable = ($others | ForEach-Object { '^' + [regex]::Escape($_.BaseName) + '$' }) -join '|' }
+        foreach ($v in $voice) { if ($v.Name -ne $set.Name) { Clear-Done $v.Name } }
+    }
+    Install-Set $set @{ KeepIni = $true }
+    $ini = @(Get-ChildItem -LiteralPath $dir -Recurse -File -Filter '*.ini' | Where-Object { $_.BaseName -match $set.Files })
+    Say "`nLast step: your own free API keys" Cyan
+    Say '  The key pages and the settings file open now. Paste each key into the settings file and save.'
+    Say '  Treat keys like passwords. Do not share that file or show it on stream.'
+    if (-not $ini.Count) { Say '  Settings file not found yet. Go on duty once so the mod can create it, or check its readme.' Yellow }
+    Say '  Oklahoma 10-codes are in oklahoma-dispatch-codes.txt, if the mod lets you edit its prompt.'
+    if (-not $NoBrowser) {
+        foreach ($k in $set.Keys) { Start-Process $k }
+        foreach ($f in $ini) { Start-Process notepad.exe ('"' + $f.FullName + '"') }
+    }
+}
+
+function Test-GameBuild {
+    $v = (Get-Item -LiteralPath (Join-Path $pass.GamePath 'GTA5.exe')).VersionInfo
+    $script:build = $v.FilePrivatePart; if (-not $script:build) { $script:build = $v.FileBuildPart }
+    if ($script:build -and $script:build -ne 3889) {
+        Say "Your GTA V is build $($script:build). These mods were checked against build 3889, so they may crash." Yellow
+        if (-not (Ask-YesNo 'Continue anyway?')) { throw 'Stopped because of the game version.' }
+    }
+}
+
+function Wait-OpenIV {
+    $asi = Join-Path $pass.GamePath 'OpenIV.asi'
+    if (Test-Path -LiteralPath $asi) { return }
+    Say "`nOne-time OpenIV setup" Cyan
+    Say '  1. Install OpenIV if you do not have it, and point it at your GTA V folder.'
+    Say '  2. In OpenIV: Tools > ASI Manager. Install OpenIV.ASI (ASI Loader is already there).'
+    Say "  This continues by itself when that is done. $(if (-not $script:InWindow) { 'Press S to stop here.' })"
+    if (-not $NoBrowser) {
+        $exe = Join-Path $env:LOCALAPPDATA 'New Technology Studio\Apps\OpenIV\OpenIV.exe'
+        if (Test-Path -LiteralPath $exe) { Start-Process $exe } else { Start-Process 'https://openiv.com/' }
+    }
+    $end = (Get-Date).AddMinutes($TimeoutMinutes); Start-Waiting 'OpenIV'
+    while (-not (Test-Path -LiteralPath $asi)) {
+        Start-Sleep -Seconds 1
+        if (Test-Skip) { Stop-Waiting; throw 'OpenIV is not set up yet. Run this again when it is.' }
+        if ((Get-Date) -gt $end) { throw 'Timed out waiting for OpenIV.asi. Run this again when it is installed.' }
+    }
+    Stop-Waiting
+}
+
+# Builds an OpenIV package that registers the cars and adds a gameconfig, so nothing is edited by hand.
+function New-CarPackage($packs, $config, $out) {
+    Add-Type -AssemblyName System.IO.Compression
+    $items = ($packs | ForEach-Object { '<add append="Last" xpath="/SMandatoryPacksData/Paths"><Item>dlcpacks:/' + [Security.SecurityElement]::Escape($_) + '/</Item></add>' }) -join "`n        "
+    $gc = ''; if ($config) { $gc = '<add source="gameconfig.xml">common\data\gameconfig.xml</add>' }
+    $xml = @"
+<?xml version="1.0" encoding="UTF-8"?>
+<package version="2.1" id="{$([guid]::NewGuid().ToString().ToUpper())}" target="Five">
+  <metadata>
+    <name>LSPDFR Setup Kit cars</name>
+    <version><major>1</major><minor>0</minor></version>
+    <author><displayName>LSPDFR Setup Kit</displayName></author>
+    <description><![CDATA[Registers your add-on police cars. Choose the mods folder when asked.]]></description>
+  </metadata>
+  <colors>
+    <headerBackground useBlackTextColor="False">`$FF23366A</headerBackground>
+    <iconBackground>`$FF3B5998</iconBackground>
+  </colors>
+  <content>
+    <archive path="update\update.rpf" createIfNotExist="False" type="RPF7">
+      $gc
+      <xml path="common\data\dlclist.xml">
+        $items
+      </xml>
+    </archive>
+  </content>
+</package>
+"@
+    [void][xml]$xml
+    if (Test-Path -LiteralPath $out) { Remove-Item -LiteralPath $out }
+    $enc = New-Object Text.UTF8Encoding $false
+    $fs = [IO.File]::Create($out); $zip = New-Object IO.Compression.ZipArchive $fs, ([IO.Compression.ZipArchiveMode]::Create)
+    try {
+        $files = [ordered]@{ 'assembly.xml' = $enc.GetBytes($xml); 'content/readme.txt' = $enc.GetBytes('LSPDFR Setup Kit') }
+        if ($config) { $files['content/gameconfig.xml'] = $config }
+        foreach ($k in $files.Keys) { $st = $zip.CreateEntry($k).Open(); $st.Write($files[$k], 0, $files[$k].Length); $st.Close() }
+    } finally { $zip.Dispose(); $fs.Dispose() }
+}
+
+function Get-GameConfig {
+    try {
+        $tmp = [IO.Path]::GetTempFileName()
+        Invoke-WebRequest 'https://raw.githubusercontent.com/pnwparksfan/gameconfig/master/versions/latest/gameconfig.xml' -OutFile $tmp -UseBasicParsing
+        $b = [IO.File]::ReadAllBytes($tmp); Remove-Item -LiteralPath $tmp
+        $t = [Text.Encoding]::UTF8.GetString($b)
+        if ($t -notmatch 'gameconfig\.xml for GTA V (\d+)') { throw 'unexpected file' }
+        if ($script:build -and "$($script:build)" -ne $Matches[1]) { throw "it is for build $($Matches[1])" }
+        Say "Got gameconfig.xml for build $($Matches[1])" Green; return , $b
+    } catch { Say "Skipping gameconfig.xml: $($_.Exception.Message). The game may crash on startup with more cars." Yellow; return $null }
+}
+
+function Get-Stamp($f) { (Get-FileHash -LiteralPath $f -Algorithm SHA256).Hash }
+
+# Leaves out the game's own police cars, which LSPDFR already lists
+function Get-NewCars($names) {
+    $stock = 'police police2 police3 police4 police5 policeb policet policeold1 policeold2 sheriff sheriff2 fbi fbi2 pranger riot riot2 polmav predator ambulance firetruk pbus' -split ' '
+    return @($names | Where-Object { $_ -and $stock -notcontains $_ } | Select-Object -Unique)
+}
+
+function Test-Game($parts) { Test-Path -LiteralPath (Join-Path $pass.GamePath $parts) }
+
+# What is installed but missing something it needs
+function Get-Problems {
+    $p = @(); $lp = 'plugins/LSPDFR'
+    $pr = Test-Game "$lp/PolicingRedefined.dll"
+    if ($pr -and -not ((Test-Game 'DamageTrackerLib.dll') -and ((Test-Game 'plugins/DamageTrackingFramework.dll') -or (Test-Game 'plugins/DamageTrackerFramework.dll')))) { $p += @{ Text = 'Policing Redefined cannot load: Damage Tracker Framework is missing'; Fix = 'damage' } }
+    $needApi = @('MDTPro', 'TACSIMS Casual Callouts', 'SuperCallouts', 'MCCallouts' | Where-Object { Test-Game "$lp/$_.dll" })
+    if ($needApi.Count -and -not ((Test-Game 'CalloutInterfaceAPI.dll') -or (Test-Game "$lp/CalloutInterfaceAPI.dll"))) { $p += @{ Text = "CalloutInterfaceAPI is missing ($($needApi -join ', ') needs it)"; Fix = 'callout' } }
+    if (Test-Game 'ELS.asi') {
+        if (-not (Test-Game 'AdvancedHookV.dll') -or (Get-Item -LiteralPath (Join-Path $pass.GamePath 'AdvancedHookV.dll')).LastWriteTime.Year -ge 2020) { $p += @{ Text = 'ELS has the wrong AdvancedHookV file, which crashes it'; Fix = 'els' } }
+        if (-not ((Test-Game 'ScriptHookV.dll') -and (Test-Game 'dinput8.dll'))) { $p += @{ Text = 'ELS needs ScriptHookV'; Fix = 'shv' } }
+    }
+    $dt = @('DamageTrackingFramework.dll', 'DamageTrackerFramework.dll' | ForEach-Object { [IO.Path]::Combine($pass.GamePath, 'plugins', $_) } | Where-Object { Test-Path -LiteralPath $_ })
+    if ($dt.Count -and (Test-Game 'DamageTrackerLib.dll')) {
+        $a = (Get-Item -LiteralPath $dt[0]).VersionInfo.FileVersion; $b = (Get-Item -LiteralPath (Join-Path $pass.GamePath 'DamageTrackerLib.dll')).VersionInfo.FileVersion
+        if ($a -and $b -and $a -ne $b) { $p += @{ Text = "Damage Tracker's two files do not match ($a and $b). Download Damage Tracker Framework again and copy both"; Fix = '' } }
+    }
+    # Realism add-ons
+    if (((Test-Game "$lp/RiskierTrafficStops.dll") -or $pr) -and -not (Test-Game "$lp/CommonDataFramework.dll")) { $p += @{ Text = 'CommonDataFramework is missing. It comes with Policing Redefined'; Fix = 'cdf' } }
+    if ((Test-Game "$lp/ImmersiveAmbientEvents.dll") -and -not (Test-Game 'Newtonsoft.Json.dll')) { $p += @{ Text = 'Immersive Ambient Events needs Newtonsoft.Json.dll beside GTA5.exe'; Fix = 'json' } }
+    $menus = @('PolicingRedefined', 'ImmersiveAmbientEvents', 'CalloutInterface' | Where-Object { Test-Game "$lp/$_.dll" }); if (Test-Game 'plugins/EUPMenu.dll') { $menus += 'EUPMenu' }
+    if ($menus.Count -and -not (Test-Game 'RAGENativeUI.dll')) { $p += @{ Text = "RAGENativeUI.dll is missing ($($menus -join ', ') needs it). Install LSPDFR again to get it back"; Fix = '' } }
+    if (-not $pr -and (Test-Game "$lp/DeadlyWeapons.dll") -and -not (Test-Game 'DamageTrackerLib.dll')) { $p += @{ Text = 'Deadly Weapons cannot load: Damage Tracker Framework is missing'; Fix = 'damage' } }
+    $dw = @(Get-ChildItem -LiteralPath (Join-Path $pass.GamePath 'plugins') -File -Filter 'DeadlyWeapons*.dll' -ErrorAction SilentlyContinue)
+    if ($dw.Count -and (Test-Game "$lp/DeadlyWeapons.dll")) { $p += @{ Text = "Deadly Weapons is installed twice. Delete $($dw[0].Name) from the plugins folder and keep the one in plugins\LSPDFR"; Fix = '' } }
+    if ((Test-Game 'plugins/EUPMenu.dll') -and -not (Test-Eup)) { $p += @{ Text = 'EUP Menu is installed without the EUP uniforms. Run Realism add-ons and pick EUP uniforms'; Fix = '' } }
+    $packs = Get-AddedPacks
+    if (($packs.Count -or (Test-Eup)) -and -not ((Test-Game 'HeapAdjuster.asi') -and (Test-Game 'PackfileLimitAdjuster.asi'))) { $p += @{ Text = 'Add-on packs are installed without the memory limit files (out of game memory crash)'; Fix = 'limits' } }
+    if ($packs.Count -and -not (Test-Game 'OpenIV.asi')) { $p += @{ Text = 'The mods folder needs OpenIV.asi: in OpenIV, Tools > ASI Manager'; Fix = '' } }
+    $scripts = Join-Path $pass.GamePath 'scripts'
+    if ((Test-Path -LiteralPath $scripts) -and -not ((Test-Game 'ScriptHookVDotNet.asi') -or (Test-Game 'ScriptHookVDotNet-Loader.asi')) -and @(Get-ChildItem -LiteralPath $scripts -File -Filter '*.dll' | Where-Object { $_.Name -notlike 'LemonUI*' }).Count) { $p += @{ Text = 'Scripts are installed without ScriptHookVDotNet'; Fix = 'shvdn' } }
+    if ((Test-Game "$lp/MCCallouts.dll") -and -not (Test-Game 'NAudio.dll')) { $p += @{ Text = 'MCCallouts is missing NAudio.dll. Copy it from the MCCallouts download into the GTA V folder'; Fix = '' } }
+    foreach ($k in $packs) {
+        $names = @(Get-NewCars @(& $installer -CarNames $k.File)); if (-not $names.Count) { continue }
+        $f = [IO.Path]::Combine($pass.GamePath, 'lspdfr', 'data', 'duty_selection.xml')
+        $have = if (Test-Path -LiteralPath $f) { [IO.File]::ReadAllText($f) } else { '' }
+        $lost = @($names | Where-Object { $have -notmatch ('(?i)[>"]\s*' + [regex]::Escape($_) + '\s*[<"]') })
+        if ($lost.Count) { $p += @{ Text = "$($k.Name): not in the LSPDFR garage yet ($($lost -join ', '))"; Fix = 'garage' } }
+    }
+    return , $p
+}
+
+function Test-Eup {
+    $d = [IO.Path]::Combine($pass.GamePath, 'mods', 'update', 'x64', 'dlcpacks')
+    return [bool]((Test-Path -LiteralPath $d) -and @(Get-ChildItem -LiteralPath $d -Directory | Where-Object { $_.Name -match 'eup' }).Count)
+}
+
+# EUP Menu and Spotlight's editor both open with F11
+function Set-EditorKey {
+    $rel = [IO.Path]::Combine('plugins', 'Spotlight Resources', 'General.ini'); $f = Join-Path $pass.GamePath $rel
+    if (-not ((Test-Game 'plugins/EUPMenu.dll') -and (Test-Game 'plugins/Spotlight.dll'))) { return }
+    if (-not (Test-Path -LiteralPath $f)) { Say 'EUP Menu and the Spotlight editor both use F11. After playing once, change one of them in Edit controls.' Yellow; return }
+    $t = [IO.File]::ReadAllText($f); $n = [regex]::Replace($t, '(?m)^(EditorKey[ \t]*=[ \t]*)F11', '${1}None')
+    if ($n -ne $t) { Invoke-Installer @{ Track = @($rel) }; [IO.File]::WriteAllText($f, $n); Say 'Turned off the F11 key for the Spotlight editor, because EUP Menu uses F11.' }
+}
+
+function Get-AddedPacks {
+    $d = [IO.Path]::Combine($pass.GamePath, 'mods', 'update', 'x64', 'dlcpacks')
+    if (-not (Test-Path -LiteralPath $d)) { return , @() }
+    return , @(Get-ChildItem -LiteralPath $d -Directory | Where-Object { $_.Name -notmatch '^(mp|patchday\d|patch\d|patch2day|spupgrade)|eup' } | ForEach-Object { @{ Name = $_.Name; File = (Join-Path $_.FullName 'dlc.rpf') } } | Where-Object { Test-Path -LiteralPath $_.File })
+}
+
+# A freshly unzipped kit does not know what an older copy installed
+function Restore-Progress {
+    if (Test-Path -LiteralPath $script:progress) { return }   # this copy already keeps track
+    if ((Test-Game 'plugins/LSPD First Response.dll')) { Set-Done $core.Name }
+    if ((Test-Game 'plugins/LSPDFR/PolicingRedefined.dll') -and (Test-Game 'plugins/LSPDFR/MDTPro.dll') -and (Test-Game 'plugins/LSPDFR/UnitedCallouts.dll')) { Set-Done $plugins.Name }
+    if ((Test-Game 'ELS.asi') -and (Test-Game 'ScriptHookV.dll')) { Set-Done $lights.Name }
+    foreach ($k in Get-AddedPacks) { Set-Done "pack:$($k.Name)"; if ($k.Name -match 'bcso') { Set-Done $carset.Name } }
+}
+
+# Policing Redefined and MDT Pro keep a copy in plugins\LSPDFR; some mods only look beside the game
+function Copy-Json {
+    $from = [IO.Path]::Combine($pass.GamePath, 'plugins', 'LSPDFR', 'Newtonsoft.Json.dll')
+    if ((Test-Game 'Newtonsoft.Json.dll') -or -not (Test-Path -LiteralPath $from)) { return }
+    Invoke-Installer @{ Track = @('Newtonsoft.Json.dll') }; Copy-Item -LiteralPath $from (Join-Path $pass.GamePath 'Newtonsoft.Json.dll')
+}
+
+# ----- the kit's own update -----
+# files\repo.txt names the GitHub repo. Only the kit's own files are replaced, never Downloads, Cars or progress.
+function Update-Kit {
+    $repo = "$(Get-Content -LiteralPath (Join-Path $PSScriptRoot 'repo.txt') -ErrorAction SilentlyContinue | Select-Object -First 1)".Trim()
+    if ($repo -notmatch '^[\w.-]+/[\w.-]+$') { Say 'Kit updates are not set up yet.' Yellow; return }
+    $mine = "$(Get-Content -LiteralPath (Join-Path $PSScriptRoot 'version.txt') | Select-Object -First 1)".Trim()
+    Say 'Checking for a newer kit...' Cyan
+    try { $latest = "$(Invoke-RestMethod "https://raw.githubusercontent.com/$repo/main/files/version.txt" -Headers @{ 'Cache-Control' = 'no-cache' } -TimeoutSec 20)".Trim() }
+    catch { throw "Could not reach github.com/$repo. It has to be a public repo. ($($_.Exception.Message))" }
+    if (-not (Test-Newer $latest $mine)) { Say "You have the newest version ($mine)." Green; return }
+    if (-not (Ask-YesNo "Version $latest is out. You have $mine. Update now?")) { return }
+    $tmp = Join-Path ([IO.Path]::GetTempPath()) ('lspdfrkit-' + [guid]::NewGuid().ToString('N')); New-Item -ItemType Directory $tmp | Out-Null
+    try {
+        Invoke-WebRequest "https://codeload.github.com/$repo/zip/refs/heads/main" -OutFile (Join-Path $tmp 'kit.zip') -UseBasicParsing
+        Expand-Archive -LiteralPath (Join-Path $tmp 'kit.zip') -DestinationPath (Join-Path $tmp 'x')
+        $from = @(Get-ChildItem -LiteralPath (Join-Path $tmp 'x') -Directory)[0].FullName
+        foreach ($need in 'LSPDFR Setup Kit.exe', 'files/Setup.ps1', 'files/Install-LSPDFR.ps1', 'files/Common.ps1') { if (-not (Test-Path -LiteralPath (Join-Path $from $need))) { throw "The download is incomplete ($need is missing). Nothing was changed." } }
+        $list = @(Get-ChildItem -LiteralPath (Join-Path $from 'files') -Recurse -File) + @('LSPDFR Setup Kit.exe', 'README.txt', 'oklahoma-dispatch-codes.txt' | ForEach-Object { Join-Path $from $_ } | Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object { Get-Item -LiteralPath $_ })
+        $done = @()
+        try {
+            foreach ($f in $list) {
+                $to = Join-Path $KitRoot $f.FullName.Substring($from.Length).TrimStart('\', '/')
+                if (Test-Path -LiteralPath "$to.old") { Remove-Item -LiteralPath "$to.old" -Force }
+                # A program that is open cannot be overwritten, but it can be renamed
+                $had = Test-Path -LiteralPath $to; if ($had) { Move-Item -LiteralPath $to "$to.old" }
+                $done += @{ To = $to; Had = $had }
+                New-Item -ItemType Directory -Force (Split-Path $to) | Out-Null; Copy-Item -LiteralPath $f.FullName $to
+            }
+        } catch {
+            foreach ($d in $done) { if (Test-Path -LiteralPath $d.To) { Remove-Item -LiteralPath $d.To -Force }; if ($d.Had) { Move-Item -LiteralPath "$($d.To).old" $d.To -Force } }
+            throw "The kit was put back as it was. $($_.Exception.Message)"
+        }
+        foreach ($d in $done) { if ($d.Had) { try { Remove-Item -LiteralPath "$($d.To).old" -Force } catch {} } }
+    } finally { Remove-Item -LiteralPath $tmp -Recurse -Force }
+    Say "Updated to $latest." Green
+    if ($script:InWindow) { Send-Line @('RESTART') } else { Say 'Open the kit again to use it.' }
+}
+
+# ----- mod updates -----
+# Where each mod's version can be read. Mods without a file here go by their download's name.
+$modFile = @{ 'LSPD First Response' = 'plugins/LSPD First Response.dll'; 'MDT Pro (CAD)' = 'plugins/LSPDFR/MDTPro.dll'; 'Policing Redefined' = 'plugins/LSPDFR/PolicingRedefined.dll'
+    'Damage Tracker Framework' = 'DamageTrackerLib.dll'; 'Callout Interface' = 'plugins/LSPDFR/CalloutInterface.dll'; 'UnitedCallouts' = 'plugins/LSPDFR/UnitedCallouts.dll'
+    'SuperCallouts' = 'plugins/LSPDFR/SuperCallouts.dll'; 'TACSIMS Casual Callouts' = 'plugins/LSPDFR/TACSIMS Casual Callouts.dll'; 'MCCallouts' = 'plugins/LSPDFR/MCCallouts.dll'
+    'ScriptHookVDotNet' = 'ScriptHookVDotNet3.dll'; 'SimpleHUD' = 'SimpleHUD.asi'; 'ELS' = 'ELS.asi'; 'AIDispatch' = 'plugins/LSPDFR/AIDispatch.dll'
+    'Riskier Traffic Stops' = 'plugins/LSPDFR/RiskierTrafficStops.dll'; 'Spotlight' = 'plugins/Spotlight.dll'; 'SmartSirenCutout' = 'plugins/LSPDFR/SmartSirenCutout.dll'
+    'Deadly Weapons' = 'plugins/LSPDFR/DeadlyWeapons.dll'; 'Immersive Ambient Events' = 'plugins/LSPDFR/ImmersiveAmbientEvents.dll'; 'EUP Menu' = 'plugins/EUPMenu.dll'
+    'ScriptHookV' = 'ScriptHookV.dll'; 'HeapAdjuster' = 'HeapAdjuster.asi'; 'Packfile Limit Adjuster' = 'PackfileLimitAdjuster.asi' }
+# These go in through OpenIV or need care, so the kit only tells you about them
+$byHand = 'ELS', 'BCSO car pack', 'EUP Law and Order', 'Street name and postal map', 'Forests of San Andreas', 'BlueLine Realism'
+$versionFile = Join-Path $KitRoot 'versions.txt'
+
+function Get-Numbers($t) {
+    # "0.4.9 (Build 9695)" is what LSPDFR calls 0.4.9695
+    if ("$t" -match '^\s*v?(\d+)\.(\d+)\.\d+.*build\D{0,3}(\d{4,})') { return , @([int]$Matches[1], [int]$Matches[2], [int]$Matches[3]) }
+    if ("$t" -match '\d+(\.\d+)+') { return , @($Matches[0] -split '\.' | ForEach-Object { [int64]$_ }) }
+    return , @()
+}
+function Test-Newer($new, $old) {
+    $a = Get-Numbers $new; $b = Get-Numbers $old
+    for ($i = 0; $i -lt $a.Count; $i++) { $o = if ($i -lt $b.Count) { $b[$i] } else { 0 }; if ($a[$i] -ne $o) { return $a[$i] -gt $o } }
+    return $false
+}
+function Get-SavedVersion($name) {
+    if (Test-Path -LiteralPath $versionFile) { foreach ($l in Get-Content -LiteralPath $versionFile) { $p = $l -split "`t"; if ($p[0] -eq $name) { return $p[1] } } }
+}
+function Save-Version($name, $v) {
+    $keep = @(); if (Test-Path -LiteralPath $versionFile) { $keep = @(Get-Content -LiteralPath $versionFile | Where-Object { ($_ -split "`t")[0] -ne $name }) }
+    [IO.File]::WriteAllLines($versionFile, [string[]]@($keep + "$name`t$v"))
+}
+
+# The newest of: the installed file's own version, what an update recorded, and the download's name
+function Get-InstalledVersion($m) {
+    $best = $null; $seen = @(Get-SavedVersion $m.Name)
+    if ($modFile[$m.Name]) { $v = (Get-Item -LiteralPath (Join-Path $pass.GamePath $modFile[$m.Name])).VersionInfo; $seen += "$($v.FileMajorPart).$($v.FileMinorPart).$($v.FileBuildPart).$($v.FilePrivatePart)" }
+    $seen += @(Get-ChildItem -LiteralPath (Join-Path $KitRoot 'Downloads') -Recurse -File | Where-Object { $exts -contains $_.Extension -and $_.Name -match $m.Match } | ForEach-Object { if ($_.BaseName -match '(?i)v?\.?(\d{1,4}(\.\d{1,5})+)') { $Matches[1] } })
+    foreach ($s in $seen | Where-Object { $_ -and $_ -ne '0.0.0.0' }) { if (-not $best -or (Test-Newer $s $best)) { $best = $s } }
+    return $best
+}
+
+function Get-LatestVersion($m) {
+    if ($m.Repo) { return (Invoke-RestMethod "https://api.github.com/repos/$($m.Repo)/releases/latest" -Headers @{ 'User-Agent' = 'LSPDFR-Setup-Kit' } -TimeoutSec 15).tag_name }
+    # The site's own version lookup, the same one the plugins use in game
+    if ($m.Page -match 'lcpdfr\.com/.*/(\d+)-') { return "$(Invoke-RestMethod "https://www.lcpdfr.com/applications/downloadsng/interface/api.php?do=checkForUpdates&fileId=$($Matches[1])&textOnly=1" -Headers @{ 'User-Agent' = 'LSPDFR-Setup-Kit' } -TimeoutSec 15)".Trim() }
+}
+
+function Get-InstalledMods {
+    $seen = @{}
+    foreach ($set in @($core, $plugins, $lights, $limits, $carset, $traffic, $minimap, $location, $forest) + $callouts + $voice + $realism) {
+        foreach ($m in $set.Mods) {
+            if ($seen[$m.Name] -or $m.Tag) { continue }   # a fixed version is chosen on purpose
+            $on = if ($modFile[$m.Name]) { Test-Game $modFile[$m.Name] } else { Test-Done $set.Name }
+            if ($on) { $seen[$m.Name] = $true; @{ Mod = $m; Set = $set } }
+        }
+    }
+}
+
+function Update-Mods {
+    Say 'Checking for newer versions...' Cyan
+    $new = @(); $hand = @(); $blind = @(); $failed = @()
+    foreach ($x in @(Get-InstalledMods)) {
+        $m = $x.Mod
+        if (-not $m.Repo -and $m.Page -notmatch 'lcpdfr\.com/.*/\d+-') { $blind += $m; continue }
+        $have = Get-InstalledVersion $m
+        try { $x.Latest = Get-LatestVersion $m } catch { $failed += $m.Name; Write-Log "Version lookup for $($m.Name): $($_.Exception.Message)"; continue }
+        if (-not (Get-Numbers $x.Latest).Count) { $failed += $m.Name; Write-Log "Version lookup for $($m.Name) returned: $($x.Latest)"; continue }
+        $x.Have = if ($have) { $have } else { 'unknown' }
+        if (-not $have) { $hand += $x; continue }
+        if (Test-Newer $x.Latest $have) { if ($byHand -contains $m.Name) { $hand += $x } else { $new += $x } }
+        else { Say "  Up to date  $($m.Name)  $have" Green }
+    }
+    foreach ($x in $new) { Say "  New         $($x.Mod.Name)  $($x.Have) -> $($x.Latest)" Yellow }
+    foreach ($x in $hand) { Say "  By hand     $($x.Mod.Name)  yours: $($x.Have), newest: $($x.Latest)" Yellow }
+    if ($failed.Count) { Say "`nCould not check: $($failed -join ', ')" Yellow }
+    if ($blind.Count) { Say "`nTheir sites have no version lookup, so check these yourself: $(($blind | ForEach-Object { $_.Name }) -join ', ')" }
+    if ($hand.Count -and (Ask-YesNo "Open the page for $(($hand | ForEach-Object { $_.Mod.Name }) -join ', ')?")) { if (-not $NoBrowser) { foreach ($x in $hand) { Start-Process $x.Mod.Page } } }
+    if (-not $new.Count) { if (-not $failed.Count) { Say "`nNothing to update." Green }; return }
+
+    $pick = @(Ask-Updates 'Which mods do you want to update?' @($new | ForEach-Object { "$($_.Mod.Name)  $($_.Have) -> $($_.Latest)" }))
+    if (-not $pick.Count) { Say "`nNothing was updated."; return }
+    Assert-Closed
+    $script:wantNewest = $true; $bad = @(); $done = 0
+    foreach ($x in $pick | ForEach-Object { $new[$_] }) {
+        $m = $x.Mod
+        # Keep the old download until the new one is in
+        $old = @(Get-ChildItem -LiteralPath (Join-Path $KitRoot 'Downloads') -Recurse -File | Where-Object { $exts -contains $_.Extension -and $_.Name -match $m.Match } | ForEach-Object { Move-Item -LiteralPath $_.FullName "$($_.FullName).old" -Force; $_.FullName })
+        $one = @{ Name = "update:$($m.Name)"; Folder = $x.Set.Folder; Mods = @($m) }
+        try {
+            Get-Set $one
+            Install-Set $one $(if ($m.Name -eq 'Riskier Traffic Stops') { @{} } else { @{ KeepIni = $true } })
+            $old | ForEach-Object { Remove-Item -LiteralPath "$_.old" -Force }
+            Save-Version $m.Name ((Get-Numbers $x.Latest) -join '.'); $done++
+        } catch {
+            foreach ($f in $old) { Move-Item -LiteralPath "$f.old" $f -Force }
+            $bad += $m.Name; Say "$($m.Name) was not updated: $($_.Exception.Message)" Red
+        } finally { Clear-Done $one.Name }
+    }
+    if ($done) { Say "`nUpdated $done of $($pick.Count)." Green }
+    if ($bad.Count) { Say "Not updated: $($bad -join ', '). Run this again to retry." Yellow }
+    # An LSPDFR update resets the garage lists
+    if (@(Get-Problems | Where-Object { $_.Fix -eq 'garage' }).Count) { Add-PackCars }
+    $left = Get-Problems
+    if ($left.Count) { Say "`nNeeds attention. Click Check and repair:" Yellow; $left | ForEach-Object { Say "  - $($_.Text)" Yellow } }
+}
+
+function Assert-Closed {
+    if (Get-Process -Name 'GTA5', 'RAGEPluginHook' -ErrorAction SilentlyContinue) { throw 'Close GTA V first, then run this again.' }
+}
+
+function Add-PackCars {
+    $names = @(); foreach ($k in Get-AddedPacks) { $names += @(Get-NewCars @(& $installer -CarNames $k.File)) }
+    if (-not $names.Count) { return }
+    Invoke-Installer @{ Garage = @($names | Select-Object -Unique); ResetGarage = $true }
+    Say "Cars: $($names -join ', ')"
+}
+
+function Repair-Install {
+    Say 'Checking...' Cyan
+    Restore-Progress
+    foreach ($k in Get-AddedPacks) {
+        $n = @(& $installer -CarNames $k.File)
+        if (-not $n.Count) { Say "$($k.Name): its car names are locked, so this cannot add it to the garage" Yellow }
+        elseif (-not @(Get-NewCars $n).Count) { Say "$($k.Name): replaces the normal police cars ($($n -join ', ')), so pick those in the garage" }
+        else { Say "$($k.Name): $($n -join ', ')" }
+    }
+    $found = Get-Problems
+    if (-not $found.Count) { Say 'Nothing is missing.' Green }
+    else {
+        Say "Found $($found.Count):" Yellow; $found | ForEach-Object { Say "  - $($_.Text)" Yellow }
+        $todo = @($found | ForEach-Object { $_.Fix } | Where-Object { $_ })
+        if ($todo.Count -and -not (Ask-YesNo 'Fix these now?')) { return }
+        $one = { param($m, $folder) @{ Name = "repair:$($m.Name)"; Folder = $folder; Mods = @($m) } }
+        $by = { param($n) $plugins.Mods | Where-Object { $_.Name -eq $n } }
+        $jobs = @{ damage = (& $one (& $by 'Damage Tracker Framework') $plugins.Folder); callout = (& $one (& $by 'Callout Interface') $plugins.Folder); shv = (& $one $shv $lights.Folder); shvdn = (& $one $shvdn '5-Traffic'); cdf = (& $one (& $by 'Policing Redefined') $plugins.Folder); els = (& $one ($lights.Mods | Where-Object { $_.Name -eq 'ELS' }) $lights.Folder); limits = $limits }
+        foreach ($t in 'shv', 'els', 'limits', 'damage', 'cdf', 'callout', 'shvdn') {
+            if ($todo -notcontains $t) { continue }
+            Get-Set $jobs[$t]; Clear-Done $jobs[$t].Name
+            $x = @{ KeepIni = $true }; if ($t -eq 'els') { $x.OnlyRel = '^AdvancedHookV\.dll$' }
+            Install-Set $jobs[$t] $x
+            if ($t -ne 'limits') { Clear-Done $jobs[$t].Name }
+        }
+        if ($todo -contains 'json') { Copy-Json }
+        if ($todo -contains 'garage') {
+            Add-PackCars
+            if ((Test-Game 'ELS.asi') -and (Get-AddedPacks | Where-Object { $_.Name -match 'bcso' })) {
+                Say "`nMatching the emergency lights to those cars..." Cyan
+                Get-Set $carset
+                Invoke-Installer @{ Cars = $true; LightsOnly = $true; Source = (Join-Path (Join-Path $KitRoot 'Downloads') $carset.Folder); Yes = $true }
+                $j = Join-Path $KitRoot 'cars-result.json'; if (Test-Path -LiteralPath $j) { Remove-Item -LiteralPath $j }
+            }
+        }
+        $left = Get-Problems
+        if ($left.Count) { Say "`nStill to do:" Yellow; $left | ForEach-Object { Say "  - $($_.Text)" Yellow } } else { Say "`nEverything checks out." Green }
+    }
+    Say "`nRestart the game if it is open."
+    Say "One thing to check yourself: hold Shift while starting Play LSPDFR, open the Plugins tab, and choose to load all plugins on startup."
+}
+
+function Install-Cars($source, $label, $garage = $true) {
+    if ($label -and (Test-Done $label)) { Say "`n${label}: already installed" Green; return }
+    Wait-OpenIV
+    Say "`n=== Installing: police cars ===" Cyan
+    Invoke-Installer @{ Cars = $true; Source = $source; Yes = $true }
+    $r = Get-Content -LiteralPath (Join-Path $KitRoot 'cars-result.json') -Raw | ConvertFrom-Json
+    Remove-Item -LiteralPath (Join-Path $KitRoot 'cars-result.json')
+    $packs = @($r.Packs | Where-Object { $_ -and -not (Test-Done "pack:$_") })
+    if ($packs.Count) {
+        $rpf = [IO.Path]::Combine($pass.GamePath, 'mods', 'update', 'update.rpf')
+        Say 'Preparing the OpenIV package...'
+        $before = Get-Stamp $rpf
+        $oiv = Join-Path $KitRoot 'Install-Cars.oiv'
+        New-CarPackage $packs (Get-GameConfig) $oiv
+        Say "`nOpenIV will open an installer. Click Install, and choose the MODS FOLDER." Yellow
+        Say "If it does not open: in OpenIV, Tools > Package Installer, and pick $oiv"
+        while ($true) {
+            if (-not $NoBrowser) { try { Start-Process $oiv } catch {} }
+            Ask-Continue 'Press Enter here once OpenIV says it is finished'
+            if ((Get-Stamp $rpf) -ne $before) { break }
+            Say 'The mods folder has not changed, so the cars are not registered yet.' Yellow
+            if (-not (Ask-YesNo 'Try again?')) { throw 'Cars are not finished. Run this again to continue.' }
+        }
+        $packs | ForEach-Object { Set-Done "pack:$_" }
+    }
+    if ($label) { Set-Done $label }
+    if (-not $garage) { return }
+    $models = @(Get-NewCars @($r.Models))
+    if ($models.Count) {
+        try { Invoke-Installer @{ Garage = $models; ResetGarage = $true }; Say "Cars: $($models -join ', ')" } catch { Say 'The cars are installed, but you will need to add them to the LSPDFR garage yourself.' Yellow }
+    } elseif (@($r.Models).Count) { Say 'These cars replace the normal police cars, so they show up as those.' Green } else { Say 'This pack hides its car names, so add them to the LSPDFR garage yourself.' Yellow }
+}
+
+function Set-Graphics {
+    $f = [IO.Path]::Combine([Environment]::GetFolderPath('MyDocuments'), 'Rockstar Games', 'GTA V', 'settings.xml')
+    if (-not (Test-Path -LiteralPath $f) -or (Test-Done 'graphics')) { return }
+    if (-not (Ask-YesNo "`nApply the suggested graphics settings (MSAA off, FXAA on, no Ultra grass, extended distance 0)?")) { return }
+    if (-not (Test-Path -LiteralPath "$f.kit-backup")) { Copy-Item -LiteralPath $f "$f.kit-backup" }
+    $d = New-Object Xml.XmlDocument; $d.Load($f)
+    $want = @{ MSAA = '0'; FXAA_Enabled = 'true'; TXAA_Enabled = 'false'; MaxLodScale = '0.000000' }
+    foreach ($k in $want.Keys) { $n = $d.SelectSingleNode("//graphics/$k"); if ($n) { $n.SetAttribute('value', $want[$k]) } }
+    $g = $d.SelectSingleNode('//graphics/GrassQuality'); if ($g -and [int]$g.GetAttribute('value') -gt 2) { $g.SetAttribute('value', '2') }
+    $d.Save($f); Set-Done 'graphics'; Say 'Graphics settings applied' Green
+}
+
+function New-PlayShortcut {
+    try {
+        $l = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path ([Environment]::GetFolderPath('Desktop')) 'Play LSPDFR.lnk'))
+        $l.TargetPath = Join-Path $pass.GamePath 'RAGEPluginHook.exe'; $l.WorkingDirectory = $pass.GamePath; $l.Save()
+        Say 'Added "Play LSPDFR" to your desktop' Green
+    } catch { Say 'Could not make a desktop shortcut. Start RAGEPluginHook.exe from the GTA V folder.' Yellow }
+}
+
+try {
+    $installer = Join-Path $PSScriptRoot 'Install-LSPDFR.ps1'; $pass = @{}; $build = 0
+    if (-not $Stage) {
+        Say "LSPDFR SETUP KIT`n" Cyan
+        Say '  1  Set up everything: LSPDFR, plugins, CAD, lighting, police cars'
+        Say '  2  LSPDFR, plugins and CAD only'
+        Say '  3  Add more car packs from the Cars folder'
+        Say '  4  Add Real Traffic AI'
+        Say '  5  Add AI voice dispatch: AIDispatch or BlueLine Realism'
+        Say '  6  Add callout packs'
+        Say '  7  Add the minimap with street names and postal numbers'
+        Say '  8  Add the location display (SimpleHUD)'
+        Say '  9  Add the forest map'
+        Say '  10 Undo everything'
+        Say '  11 Make a log file for troubleshooting'
+        Say '  12 Check and repair'
+        Say "  13 Add realism add-ons: stops, spotlight, siren cutoff, weapons, events, uniforms"
+        Say "  14 Check for mod updates"
+        Say "  15 Update this kit`n"
+        $Stage = (Read-Host 'Pick 1-15').Trim()
+    }
+    if (@(1..15 | ForEach-Object { "$_" }) -notcontains $Stage) { throw 'Pick a number from 1 to 15.' }
+    if ($Stage -eq '15') { Update-Kit; return }
+    if (-not $GamePath) { $GamePath = & $installer -FindOnly }
+    if ($Stage -eq '11') { & (Join-Path $PSScriptRoot 'Report.ps1') -GamePath $GamePath; return }
+    Write-Log "---- Started step $Stage ----"
+    if (-not $GamePath) { $GamePath = (Read-Host 'Paste the path of your GTA V folder (the one with GTA5.exe)').Trim('" ') }
+    if (-not (Test-Path -LiteralPath (Join-Path $GamePath 'GTA5.exe'))) { throw "GTA5.exe is not in '$GamePath'. This kit is for GTA V Legacy, not Enhanced." }
+    $pass.GamePath = $GamePath
+
+    if ($Stage -eq '10') {
+        Assert-Closed
+        if (-not (Ask-YesNo 'Undo everything this kit installed? This also resets mods\update\update.rpf')) { return }
+        # Put back any keys changed in Edit controls first
+        $keys = Join-Path $GamePath '_LSPDFR_Kit_Keys'
+        if (Test-Path -LiteralPath $keys) {
+            $keys = (Get-Item -LiteralPath $keys).FullName
+            foreach ($f in Get-ChildItem -LiteralPath $keys -Recurse -File) {
+                $to = Join-Path $GamePath $f.FullName.Substring($keys.Length).TrimStart('\', '/')
+                if (Test-Path -LiteralPath $to) { Copy-Item -LiteralPath $f.FullName $to -Force }
+            }
+            Remove-Item -LiteralPath $keys -Recurse -Force
+        }
+        Invoke-Installer @{ UndoAll = $true; Yes = $true }
+        $f = [IO.Path]::Combine([Environment]::GetFolderPath('MyDocuments'), 'Rockstar Games', 'GTA V', 'settings.xml')
+        if (Test-Path -LiteralPath "$f.kit-backup") { Move-Item -LiteralPath "$f.kit-backup" $f -Force }
+        # Steps run again next time; downloads are kept
+        if (Test-Path -LiteralPath $script:progress) { Remove-Item -LiteralPath $script:progress }
+        return
+    }
+    Test-GameBuild
+    if ($Stage -ne '14') { Assert-Closed }
+    Import-OldKits
+    if ($Stage -eq '14') { Restore-Progress; Update-Mods; return }
+    if ($Stage -eq '12') { Repair-Install; return }
+    Restore-Progress
+    if ($Stage -eq '3') { Import-OldCars; if (-not (Test-Done $limits.Name)) { Get-Set $limits; Install-Set $limits @{ KeepIni = $true } }; Install-Cars (Join-Path $KitRoot 'Cars') ''; return }
+    if ($Stage -eq '4') { Get-Set $traffic; Install-Set $traffic; return }
+
+    if ($Stage -eq '5') {
+        if (-not $VoiceMod) { Say "`n  1  AIDispatch: basic 10-codes, needs a Gemini key"
+        Say "  2  BlueLine Realism: paid, full 10-codes by state, needs Gemini and Groq keys`n" }
+        $v = $VoiceMod; if (-not $v) { $v = (Read-Host 'Pick 1 or 2').Trim() }
+        if ('1', '2' -notcontains $v) { throw 'Pick 1 or 2.' }
+        Add-Voice $voice[[int]$v - 1]; return
+    }
+
+    if ($Stage -eq '6') {
+        Assert-Base
+        $picked = @(Ask-Many 'Which callout packs do you want?' @($callouts | ForEach-Object { $_.Label }))
+        if (-not $picked.Count) { Say 'Nothing picked.' Yellow; return }
+        foreach ($i in $picked) { if (-not (Test-Done $callouts[$i].Name)) { Get-Set $callouts[$i] } }
+        foreach ($i in $picked) { Install-Set $callouts[$i] @{ KeepIni = $true } }
+        if ($picked -contains 2) { Set-ReloadKey; Say "`nMCCallouts: once the game has loaded, press Insert so the interiors load." Yellow }
+        Say "`nPlay a shift before adding anything else, so you know these work." Cyan; return
+    }
+    if ($Stage -eq '13') {
+        Assert-Base
+        $picked = @(Ask-Many 'Which realism add-ons do you want?' @($realism | ForEach-Object { $_.Label }))
+        if (-not $picked.Count) { Say 'Nothing picked.' Yellow; return }
+        $sets = @($picked | ForEach-Object { $realism[$_] })
+        if (($sets | Where-Object { $_.Name -eq 'Siren cutoff' }) -and -not (Test-Game 'ELS.asi')) { throw 'Siren cutoff needs ELS. Run Set up everything first.' }
+        $eup = @($sets | Where-Object { $_.NeedsPackage })
+        if ($eup.Count -and -not (Test-Done $limits.Name)) { Get-Set $limits; Install-Set $limits @{ KeepIni = $true } }
+        foreach ($s in $sets) { if (-not (Test-Done $s.Name)) { Get-Set $s } }
+        # Riskier Traffic Stops asks for its own settings file to be replaced
+        foreach ($s in $sets) { if (-not $s.NeedsPackage) { Install-Set $s $(if ($s.Name -eq 'Riskier Traffic Stops') { @{} } else { @{ KeepIni = $true } }) } }
+        Copy-Json
+        foreach ($s in $eup) { Install-SetPlus $s }
+        Set-EditorKey
+        $left = Get-Problems
+        if ($left.Count) { Say "`nStill needs attention. Click Check and repair:" Yellow; $left | ForEach-Object { Say "  - $($_.Text)" Yellow } }
+        Say "`nSpotlight, EUP Menu and Damage Tracker only run if RAGE loads all plugins on startup: hold Shift while starting Play LSPDFR, then the Plugins tab." Yellow
+        if ($sets | Where-Object { $_.Name -eq 'Spotlight' }) { Say 'Spotlight moves with Numpad 2, 4, 6 and 8, and Callout Interface also uses Numpad 6. Run the Key setup wizard in Edit controls to sort that out.' Yellow }
+        if ($eup.Count) { Say 'EUP uniforms need a multiplayer character. Press F11 in the game to make one.' Yellow }
+        return
+    }
+    if ($Stage -eq '7') {
+        Assert-Base; $minimap.NeedsPackage = $true
+        if (-not (Test-Done $minimap.Name)) { Get-Set $minimap }
+        Install-SetPlus $minimap
+        Say "`nIf the map flickers or zooms by itself while driving, press Z to turn on RadarZoom." Yellow
+        return
+    }
+    if ($Stage -eq '8') {
+        Assert-Base
+        if (-not (Test-Done $location.Name)) { Get-Set $location }
+        Install-SetPlus $location
+        if (Test-Done $minimap.Name) { Say "`nIts postal numbers do not match the street-name map, so turn postals off in SimpleHUD.ini." Yellow }
+        return
+    }
+    if ($Stage -eq '9') {
+        Assert-Base; $forest.NeedsPackage = $true
+        if (-not (Test-Done $limits.Name)) { Get-Set $limits; Install-Set $limits @{ KeepIni = $true } }
+        if (-not (Test-Done $forest.Name)) { Get-Set $forest }
+        Install-SetPlus $forest; return
+    }
+
+    $sets = @($core, $plugins); if ($Stage -eq '1') { $sets += $lights, $limits }
+    Say "`nFirst, the downloads. You click download on each page and this does the rest."
+    foreach ($s in $sets) { if (-not (Test-Done $s.Name)) { Get-Set $s } }
+    if ($Stage -eq '1' -and -not (Test-Done $carset.Name)) { Get-Set $carset }
+    foreach ($s in $sets) { Install-Set $s }
+    if ($Stage -eq '1') { Install-Cars (Join-Path (Join-Path $KitRoot 'Downloads') $carset.Folder) $carset.Name }
+    $left = Get-Problems
+    if ($left.Count) { Say "`nSomething still needs attention. Click Check and repair:" Yellow; $left | ForEach-Object { Say "  - $($_.Text)" Yellow } }
+    Set-Graphics
+    New-PlayShortcut
+    Say "`nAll set. Turn BattlEye off in your launcher, then use Play LSPDFR. Story mode only." Cyan
+} catch { Say "`nStopped: $($_.Exception.Message)" Red; Write-Log "DETAILS: $($_.Exception.GetType().FullName)`r`n$($_.ScriptStackTrace)"; exit 1 }

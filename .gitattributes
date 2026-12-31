@@ -1,0 +1,2 @@
+# Keep every file byte for byte, so Windows line endings survive
+* -text

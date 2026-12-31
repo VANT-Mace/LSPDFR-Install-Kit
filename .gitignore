@@ -1,0 +1,13 @@
+Downloads/*
+!Downloads/ABOUT.txt
+Cars/*
+!Cars/PUT_CAR_PACKS_HERE.txt
+progress.txt
+versions.txt
+gamepath.txt
+setup.log*
+skip.flag
+cars-result.json
+*.oiv
+*.old
+LSPDFR-log.txt

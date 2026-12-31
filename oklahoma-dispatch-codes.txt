@@ -1,0 +1,98 @@
+OKLAHOMA DISPATCH CODES FOR LSPDFR VOICE MODS
+
+Paste this into the mod's editable prompt, or enter lines as custom phrases.
+Ten-codes: older published Oklahoma Highway Patrol list, undated. Local agencies differ.
+
+INSTRUCTIONS FOR THE DISPATCHER
+The officer uses Oklahoma Highway Patrol ten-codes and signals, and Oklahoma
+statute numbers. Use only the meanings below, not another state's.
+"21" before a number means Title 21 (crimes). "47" means Title 47 (traffic).
+"540 Alpha" means 540A. Match each code to the closest action you support.
+If you have no matching action, acknowledge it and do nothing else.
+
+STATUS
+10-4    acknowledged
+10-6    busy
+10-7    out of service
+10-8    in service, available for calls
+10-9    repeat your last message
+10-10   out of service, subject to call
+10-19   return to station
+10-20   location
+10-22   take no further action, cancel
+10-50   no calls
+10-54   estimated time of arrival
+10-97   arrived at scene
+10-98   last assignment completed
+
+CHECKS
+10-28   full vehicle registration
+10-29   check for stolen or wanted
+10-42   complete driver license record
+10-43   driver license status
+10-44   check for record or wants
+10-48   NCIC hit, is it safe to copy
+10-65   car reported stolen
+
+ACTION
+10-15   prisoner in custody
+10-16   pick up prisoner
+10-23   officer in trouble: send emergency backup
+10-26   motorist assist
+10-33   emergency traffic, clear the radio
+10-47   subject possibly armed and dangerous, or wanted
+10-52   set up roadblock
+10-53   discontinue roadblock
+10-70   stopping a vehicle that may be dangerous
+10-71   officer is clear from the 10-70
+10-85   keep vehicle under surveillance, do not stop
+10-87   aircraft assignment
+
+SIGNALS
+Signal 8    civil disturbance
+Signal 9    bomb threat
+Signal 30   fatal accident
+Signal 76   accident, seriousness unknown
+Signal 81   minor accident
+Signal 82   major accident
+Signal 87   intoxicated pedestrian
+Signal 88   intoxicated driver
+Signal 89   hit and run
+
+TITLE 21 - CRIMES
+21-540      obstructing an officer
+21-540A     eluding an officer
+21-644      assault and battery, including domestic abuse
+21-645      assault with a dangerous weapon
+21-649      assault and battery on a police officer
+21-701.7    first degree murder
+21-741      kidnapping
+21-797      robbery
+21-801      robbery with a weapon (armed robbery)
+21-1283     convicted felon with a firearm
+21-1362     disturbing the peace
+21-1431     first degree burglary
+21-1435     second degree burglary
+21-1713     receiving or possessing stolen property
+21-1720     stolen vehicle (larceny of an automobile)
+21-1731     shoplifting (larceny from a retailer)
+21-1760     vandalism (malicious injury to property)
+21-1835     trespassing
+
+TITLE 47 - TRAFFIC
+47-6-303    driving with a suspended or revoked license
+47-11-801   speeding
+47-11-901   reckless driving
+47-11-901b  inattentive driving
+47-11-901d  texting while driving
+47-11-902   DUI
+
+EXAMPLE CALLS
+"Dispatch, show me 10-8."
+"Dispatch, 10-28 and 10-29 on plate 4 6 E E K 5 7 2."
+"Dispatch, 10-70 on a black Charger, possible 21-1720. Send another unit."
+"Dispatch, vehicle is running, 21-540 Alpha. Start me a pursuit."
+"Dispatch, one 10-15 for 47-11-902. Send transport."
+"Dispatch, 10-23! Shots fired!"
+"Dispatch, Signal 82, start EMS and fire."
+"Dispatch, 10-98, back 10-8."
