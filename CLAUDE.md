@@ -11,6 +11,7 @@ The kit's Update kit button reads `files/version.txt` and downloads this repo's 
 5. Release it as `v<version>`. Claude's chat sessions cannot publish releases, so give the owner a prefilled release link.
 
 ## Rules
+- Only build the exe with `dev/build.sh`. It uses the real .NET Framework 4.8 reference files; a plain `mcs` build runs on Linux but crashes on Windows.
 - Scripts and C# stay ASCII with CRLF line endings.
 - No mod files, API keys, logs or personal paths in the repo.
 - Mods from lcpdfr.com are opened in the browser for the user to download. Only GitHub files are downloaded directly.
