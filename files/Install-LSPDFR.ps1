@@ -358,7 +358,7 @@ try {
 
     $bk = Join-Path $bkRoot (Get-Date -Format 'yyyyMMdd-HHmmss-fff')
     New-Item -ItemType Directory -Force $bk | Out-Null
-    $tmp = Join-Path ([IO.Path]::GetTempPath()) ('lspdfrkit-' + [guid]::NewGuid().ToString('N'))
+    $tmp = New-TempFolder
     $manual = @(); $packs = @(); $models = @(); $addedFile = Join-Path $bk 'added.txt'
     try {
         $n = 0
@@ -407,7 +407,7 @@ try {
             }
             Say "Installed $($m.Name) ($($plan.Count) files)" Green
         }
-    } finally { if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force } }
+    } finally { Remove-TempFolder $tmp }
 
     if ($Cars) {
         if ($packs.Count -and -not $LightsOnly) {

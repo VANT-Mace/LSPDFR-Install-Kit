@@ -62,6 +62,18 @@ function Ask-Updates($title, $options) {
     if ($a -match '(?i)^\s*all') { return @(0..($options.Count - 1)) }
     return @($a -split ',' | Where-Object { $_ -match '^\d+$' -and [int]$_ -lt $options.Count } | ForEach-Object { [int]$_ } | Select-Object -Unique)
 }
+# Windows PowerShell stops at 260 characters, and some mods have very long names inside, so temp folders are kept short
+function New-TempFolder {
+    $d = Join-Path ([IO.Path]::GetTempPath()) ('lk' + [guid]::NewGuid().ToString('N').Substring(0, 6)); New-Item -ItemType Directory $d | Out-Null; return $d
+}
+# Leftover temp files are never a reason to stop
+function Remove-TempFolder($d) {
+    if (-not $d -or -not (Test-Path -LiteralPath $d)) { return }
+    try { Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction Stop } catch {
+        try { & "$env:SystemRoot\System32\cmd.exe" /c rd /s /q "\\?\$d" 2>$null | Out-Null } catch {}
+        if (Test-Path -LiteralPath $d) { Write-Log "Could not remove temp folder $d" }
+    }
+}
 $script:SkipFile = Join-Path $KitRoot 'skip.flag'
 function Start-Waiting($what) { if (Test-Path -LiteralPath $script:SkipFile) { Remove-Item -LiteralPath $script:SkipFile }; if ($script:InWindow) { Send-Line @('WAIT', $what) } }
 function Stop-Waiting { if ($script:InWindow) { Send-Line @('ENDWAIT') } }
