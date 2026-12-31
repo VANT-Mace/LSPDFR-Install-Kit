@@ -1,12 +1,21 @@
 #!/bin/bash
-# Builds "LSPDFR Setup Kit.exe" and the release zip. Needs mono-mcs and python3 with Pillow.
+# Builds "LSPDFR Setup Kit.exe" and the release zip. Needs git, mono-mcs and python3 with Pillow.
+# It compiles against the .NET Framework 4.8 reference files, not the ones Mono runs on. Mono has extra
+# methods that do not exist on Windows, so an exe built against those can crash there.
 set -e
 cd "$(dirname "$0")/.."
 v=$(tr -d '\r\n ' < files/version.txt)
 t=$(mktemp -d)
+ref=${NET48_REF:-$HOME/.cache/net48-ref}
+if [ ! -f "$ref/v4.8/mscorlib.dll" ]; then
+  git clone -q --depth 1 --filter=blob:none --sparse https://github.com/mono/reference-assemblies "$ref"
+  git -C "$ref" sparse-checkout set v4.8
+fi
+r=$ref/v4.8
 sed -i "s/AssemblyVersion(\"[0-9.]*\")/AssemblyVersion(\"$v.0\")/" files/Window.cs
 python3 dev/make-resources.py "$v" "$t/kit.res"
-mcs -target:winexe -platform:anycpu -optimize+ -win32res:"$t/kit.res" -out:"LSPDFR Setup Kit.exe" -r:System.dll,System.Core.dll,System.Drawing.dll,System.Windows.Forms.dll files/Window.cs files/Controls.cs files/Wizard.cs
+mcs -nostdlib -noconfig -langversion:5 -target:winexe -platform:anycpu -optimize+ -win32res:"$t/kit.res" -out:"LSPDFR Setup Kit.exe" \
+  -r:"$r/mscorlib.dll,$r/System.dll,$r/System.Core.dll,$r/System.Drawing.dll,$r/System.Windows.Forms.dll" files/Window.cs files/Controls.cs files/Wizard.cs
 out=${1:-$t}/LSPDFR-Setup-Kit.zip; rm -f "$out"
 mkdir "$t/LSPDFR-Setup-Kit"
 git ls-files --cached --others --exclude-standard | grep -vE '^(dev/|CLAUDE\.md|\.git)' | while read -r f; do mkdir -p "$t/LSPDFR-Setup-Kit/$(dirname "$f")"; cp "$f" "$t/LSPDFR-Setup-Kit/$f"; done
