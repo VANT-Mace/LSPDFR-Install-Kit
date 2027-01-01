@@ -1,6 +1,6 @@
 # Installs mod archives YOU downloaded into GTA V Legacy. Downloads nothing itself.
 # Replaced files are backed up, and Undo.bat reverses the most recent install.
-param([string]$GamePath, [string]$Source, [switch]$Undo, [switch]$UndoAll, [switch]$Yes, [switch]$Cars, [string[]]$Garage, [switch]$FindOnly, [switch]$KeepIni, [string]$Disable, [string[]]$Track, [string]$Only, [string]$OnlyRel, [switch]$LightsOnly, [switch]$ResetGarage, [string]$CarNames)
+param([string]$GamePath, [string]$Source, [switch]$Undo, [switch]$UndoAll, [switch]$Yes, [switch]$Cars, [string[]]$Garage, [switch]$FindOnly, [switch]$KeepIni, [string]$Disable, [string[]]$Track, [string]$TrackName, [switch]$RemoveFiles, [string[]]$Also, [string[]]$Packages, [string[]]$PackageRels, [string]$Only, [string]$OnlyRel, [switch]$LightsOnly, [switch]$ResetGarage, [string]$CarNames)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'Common.ps1')
 if (-not $Source) { $Source = Join-Path $KitRoot 'Downloads' }
@@ -37,8 +37,9 @@ function Find-Game {
 
 function Expand-Mod($file, $dest) {
     New-Item -ItemType Directory -Force $dest | Out-Null
-    if ($file.Extension -eq '.zip') { Expand-Archive -LiteralPath $file.FullName -DestinationPath $dest -Force; return }
     $seven = @("$env:ProgramFiles\7-Zip\7z.exe", "${env:ProgramFiles(x86)}\7-Zip\7z.exe") | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+    # 7-Zip is much faster for the very large ones
+    if ($file.Extension -eq '.zip' -and -not ($seven -and $file.Length -gt 500MB)) { Expand-Archive -LiteralPath $file.FullName -DestinationPath $dest -Force; return }
     if (-not $seven) {
         # Newer Windows 11 can open these by itself
         $tar = "$env:SystemRoot\System32\tar.exe"
@@ -106,6 +107,12 @@ function Get-Plan($dir, $archive = '') {
             $rel = $f.FullName.Substring($base.Length).TrimStart('\', '/')
             if ($rel -match '^DamageTrack.*\.dll$') { [pscustomobject]@{ From = $f.FullName; Rel = $shared[$f.Name] } } else { [pscustomobject]@{ From = $f.FullName; Rel = [IO.Path]::Combine($into, $rel) } }
         }
+        return
+    }
+    if ($archive -match 'natural.?vision') {
+        # Its packages go in through OpenIV. Only the ReShade folder is copied beside the game.
+        $rs = Get-ChildItem -LiteralPath $root -Recurse -Directory | Where-Object { $_.Name -match '^ReShade( Shaders| Files)?$' -and $_.FullName -notmatch 'Optional|Enhanced' -and @(Get-ChildItem -LiteralPath $_.FullName -File | Where-Object { $_.Name -match '^(dxgi|d3d11)\.dll$|^ReShade.*\.ini$' }).Count } | Select-Object -First 1
+        if ($rs) { foreach ($f in Get-ChildItem -LiteralPath $rs.FullName -Recurse -File | Where-Object { '.txt', '.url', '.md' -notcontains $_.Extension -or $_.Name -match 'preset' }) { [pscustomobject]@{ From = $f.FullName; Rel = $f.FullName.Substring($rs.FullName.Length).TrimStart('\', '/') } } }
         return
     }
     # Scripts that belong in the scripts folder
@@ -306,9 +313,79 @@ try {
         Say "Undid $($last.Name)" Green
     } while ($UndoAll); return }
 
+    # The undo folders still in use, oldest first
+    $sessions = { @(Get-ChildItem -LiteralPath $bkRoot -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -notlike '*-undone' } | Sort-Object Name) }
+    $lines = { param($d, $n) $f = Join-Path $d.FullName $n; if (Test-Path -LiteralPath $f) { Get-Content -LiteralPath $f -Encoding UTF8 } }
+
+    # Takes one mod's files out again. Everything removed is backed up first, so Undo everything still works.
+    if ($RemoveFiles) {
+        $rels = @(); $others = @{}; $known = @{}
+        foreach ($d in & $sessions) { foreach ($l in & $lines $d 'mods.txt') { $a, $rel = $l -split "`t", 2; if ($a -match $Only) { $rels += $rel; $known[$a] = $true } else { $others[$rel] = $true } } }
+        $tmp = New-TempFolder
+        try {
+            $n = 0
+            foreach ($m in Get-ChildItem -LiteralPath $Source -Recurse -File | Where-Object { $_.Extension -in '.zip', '.rar', '.7z' -and $_.Name -match $Only }) {
+                if ($known[$m.Name]) { continue }
+                $n++; try { Expand-Mod $m (Join-Path $tmp "$n"); $rels += @(Get-Plan (Join-Path $tmp "$n") $m.Name | ForEach-Object { $_.Rel }) } catch { Write-Log "Could not read $($m.Name): $($_.Exception.Message)" }
+            }
+        } finally { Remove-TempFolder $tmp }
+        $rels = @($rels + $Also | Where-Object { $_ -and -not $shared.ContainsKey((Split-Path $_ -Leaf)) -and -not $others[$_] } | Select-Object -Unique | Where-Object { Test-Path -LiteralPath (Join-Path $GamePath $_) -PathType Leaf })
+        if (-not $rels.Count) { Write-Log 'None of its plain files are in the game folder.'; return }
+        $old = @(& $sessions | Where-Object { -not (Test-Path -LiteralPath (Join-Path $_.FullName 'removed.txt')) })
+        $bk = Join-Path $bkRoot (Get-Date -Format 'yyyyMMdd-HHmmss-fff'); New-Item -ItemType Directory -Force $bk | Out-Null
+        [IO.File]::WriteAllText((Join-Path $bk 'removed.txt'), $Only)
+        $back = 0
+        foreach ($rel in $rels) {
+            $t = Join-Path $GamePath $rel; Backup-File $GamePath $bk $rel
+            # The first install that touched a file knows whether it was there before
+            $orig = $null
+            foreach ($d in $old) {
+                if (@(& $lines $d 'added.txt') -contains $rel) { break }
+                $f = Join-Path (Join-Path $d.FullName 'files') $rel; if (Test-Path -LiteralPath $f) { $orig = $f; break }
+            }
+            if ($orig) { Copy-Item -LiteralPath $orig $t -Force; $back++ } else { Remove-Item -LiteralPath $t -Force }
+            # Empty folders it leaves behind go too
+            $dir = Split-Path $rel
+            while ($dir -and $dir -notmatch '(?i)^(plugins([\\/]LSPDFR)?|scripts|lspdfr|ELS|mods)$' -and (Test-Path -LiteralPath (Join-Path $GamePath $dir)) -and -not @(Get-ChildItem -LiteralPath (Join-Path $GamePath $dir) -Force).Count) { Remove-Item -LiteralPath (Join-Path $GamePath $dir) -Force; $dir = Split-Path $dir }
+        }
+        Say "Removed $($rels.Count - $back) files$(if ($back) { ", and put back $back originals" })" Green; return
+    }
+
+    # Puts back the game files an OpenIV package changed, if nothing else has changed them since.
+    # Exit codes: 3 means something newer is in the way, 4 means there is no record of it.
+    if ($Packages) {
+        $undone = 0; $slash = { param($x) $x -replace '\\', '/' }; $groups = @($PackageRels | ForEach-Object { , @($_ -split '\|' | ForEach-Object { & $slash $_ }) }); $want = @($groups | ForEach-Object { $_ } | Select-Object -Unique)
+        $touched = { param($d)
+            $x = @(& $lines $d 'added.txt' | Where-Object { $_ } | ForEach-Object { & $slash $_ }); $root = Join-Path $d.FullName 'files'
+            if (Test-Path -LiteralPath $root) { $x += @(Get-ChildItem -LiteralPath $root -Recurse -File | ForEach-Object { & $slash $_.FullName.Substring($root.Length).TrimStart('\', '/') }) }
+            return , @($x | Select-Object -Unique) }
+        $isMine = { param($d, $x)
+            $label = @(& $lines $d 'oiv.txt'); if ($label.Count) { return $Packages -contains $label[0] }
+            if ((Test-Path -LiteralPath (Join-Path $d.FullName 'mods.txt')) -or -not $x.Count) { return $false }
+            # Older kits kept no name, so the files have to be exactly the ones one package changes
+            foreach ($g in $groups) { if (-not (Compare-Object @($g | Select-Object -Unique) $x)) { return $true } }
+            return $false }
+        while ($true) {
+            $hit = $null; $newer = @()
+            $all = @(& $sessions); [array]::Reverse($all)
+            foreach ($d in $all) { $x = & $touched $d; if (& $isMine $d $x) { $hit = $d; break }; if (@($x | Where-Object { $want -contains $_ }).Count) { $l = @(& $lines $d 'oiv.txt'); $newer += $(if ($l.Count) { $l[0] -replace '\.oiv$', '' } else { "something added $($d.Name -replace '^(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d).*', '$1-$2-$3 at $4:$5')" }) } }
+            if (-not $hit) { if ($undone) { Say 'Put the game files back as they were before it.' Green; return }; exit 4 }
+            if ($newer.Count) { Say "Changed the same game files later: $($newer -join ', ')" Yellow; exit 3 }
+            foreach ($rel in & $lines $hit 'added.txt') {
+                $t = Join-Path $GamePath $rel; if (-not $rel -or -not (Test-Path -LiteralPath $t)) { continue }
+                Remove-Item -LiteralPath $t -Force; $dir = Split-Path $t
+                if ($rel -match 'dlcpacks' -and -not @(Get-ChildItem -LiteralPath $dir -Force).Count) { Remove-Item -LiteralPath $dir -Force }
+            }
+            $root = Join-Path $hit.FullName 'files'
+            if (Test-Path -LiteralPath $root) { foreach ($f in Get-ChildItem -LiteralPath $root -Recurse -File | Where-Object { $_.Extension -ne '.partial' }) { $t = Join-Path $GamePath $f.FullName.Substring($root.Length).TrimStart('\', '/'); New-Item -ItemType Directory -Force (Split-Path $t) | Out-Null; Copy-Item -LiteralPath $f.FullName $t -Force } }
+            Rename-Item -LiteralPath $hit.FullName "$($hit.Name)-undone"; $undone++
+        }
+    }
+
     if ($Track) {
         # Something else (OpenIV) is about to change these files. Keep what undo needs.
         $bk = Join-Path $bkRoot (Get-Date -Format 'yyyyMMdd-HHmmss-fff'); New-Item -ItemType Directory -Force $bk | Out-Null
+        if ($TrackName) { [IO.File]::WriteAllText((Join-Path $bk 'oiv.txt'), $TrackName) }
         foreach ($rel in $Track) {
             if (Test-Path -LiteralPath (Join-Path $GamePath $rel)) { Say "Backing up $rel..."; Backup-File $GamePath $bk $rel }
             else { Add-Content -LiteralPath (Join-Path $bk 'added.txt') -Value $rel -Encoding UTF8 }
@@ -403,6 +480,7 @@ try {
                     Add-Content -LiteralPath $addedFile -Value $p.Rel -Encoding UTF8
                 }
                 Copy-Item -LiteralPath $p.From $t -Force
+                Add-Content -LiteralPath (Join-Path $bk 'mods.txt') -Value "$($m.Name)`t$($p.Rel)" -Encoding UTF8
                 if (Get-Command Unblock-File -ErrorAction SilentlyContinue) { try { Unblock-File -LiteralPath $t } catch {} }
             }
             Say "Installed $($m.Name) ($($plan.Count) files)" Green
