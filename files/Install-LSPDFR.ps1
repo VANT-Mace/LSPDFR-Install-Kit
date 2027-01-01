@@ -261,7 +261,7 @@ namespace LspdfrKit {
                         int s = (int)(a & 0xFFFF), z = s; while (z < n.Length && n[z] != 0) z++;
                         if (s >= n.Length) continue;
                         string name = Encoding.ASCII.GetString(n, s, z - s); if (!want.IsMatch(name)) continue;
-                        int packed = (int)((a >> 16) & 0xFFFFFF); byte[] raw = new byte[packed == 0 ? size : packed];
+                        int packed = (int)((a >> 16) & 0xFFFFFF); byte[] raw = new byte[packed == 0 ? (int)size : packed];
                         try {
                             f.Position = at + (long)((a >> 40) & 0xFFFFFF) * 512; if (Fill(f, raw) < raw.Length) continue;
                             if (packed != 0) using (DeflateStream d = new DeflateStream(new MemoryStream(raw), CompressionMode.Decompress)) using (MemoryStream o = new MemoryStream()) { d.CopyTo(o); raw = o.ToArray(); }
