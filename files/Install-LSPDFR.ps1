@@ -195,11 +195,15 @@ function Get-Plan($dir, $archive = '') {
         return
     }
     # Driving plugins without a plugins folder. They run from plugins, and their shared libraries sit beside the game.
-    $ride = @($files | Where-Object { $_.Name -match '^(Seatbelt|TurnSignalV|Simple ?Speedometer)\.dll$' })
+    $ride = @($files | Where-Object { $_.Name -match '^(Seatbelt|TurnSignalV|Simple ?Speedometer)([ _.-]*v?[\d.]+)?\.dll$' })
     if ($ride.Count -eq 1) {
         $base = $ride[0].Directory.FullName
         foreach ($f in $files | Where-Object { '.txt', '.md', '.pdf', '.url', '.html', '.png', '.jpg', '.pdb' -notcontains $_.Extension -and $_.FullName.StartsWith($base) }) {
             if ($f.Name -match '^(NAudio(\.\w+)?|RAGENativeUI)\.dll$') { [pscustomobject]@{ From = $f.FullName; Rel = $f.Name } }
+            elseif ($f.Name -match '^Simple ?Speedometer[ _.-]*v?[\d.]+\.ini$') {
+                # The author puts the version in the name. The plugin may look for the settings without it, so they go in under both names.
+                foreach ($n in $f.Name, 'Simple Speedometer.ini') { [pscustomobject]@{ From = $f.FullName; Rel = [IO.Path]::Combine('plugins', $n) } }
+            }
             elseif ($f.Name -notmatch '^(RagePluginHook|LSPD First Response)') { [pscustomobject]@{ From = $f.FullName; Rel = [IO.Path]::Combine('plugins', $f.FullName.Substring($base.Length).TrimStart('\', '/')) } }
         }
         return
