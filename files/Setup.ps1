@@ -1,6 +1,6 @@
 # Pulls what can be pulled directly (GitHub), opens the official page for the rest,
 # picks up each file when your browser finishes, then runs the installer.
-param([ValidateSet('', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15', '16', '17')][string]$Stage = '', [ValidateSet('', '1', '2')][string]$VoiceMod = '', [string]$GamePath, [string]$WatchFolder, [switch]$NoBrowser, [int]$TimeoutMinutes = 20)
+param([ValidateSet('', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15', '16', '17', '18')][string]$Stage = '', [ValidateSet('', '1', '2')][string]$VoiceMod = '', [string]$GamePath, [string]$WatchFolder, [switch]$NoBrowser, [int]$TimeoutMinutes = 20)
 $ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'
 try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch {}
 $lc = 'https://www.lcpdfr.com/downloads/gta5mods'
@@ -68,6 +68,9 @@ $graphics = @(
         @{ Name = 'VisualV'; Match = 'visual.?v(?!ision)'; Page = 'https://www.gta5-mods.com/misc/visualv'; Tip = 'Get the file marked Legacy.' }) },
     @{ Name = 'NaturalVision'; Folder = '21-NaturalVision'; Label = 'NaturalVision Evolved: RTX lighting and DLSS, heavier'; NeedsPackage = $true; InOrder = $true; Mods = @(
         @{ Name = 'NaturalVision Evolved'; Match = 'natural.?vision|^nve'; Page = 'https://content.razedmods.com'; Tip = 'Sign in there with Discord. Get NaturalVision EVOLVED, Single Player, for Legacy. Not Enhanced, and not FiveM.'; Minutes = 240 }) })
+# How bright police lights are, by day and by night. The middle one is what Improved Emergency Lights by Cj24 suggests for VisualV.
+$lightLevels = @(@{ Name = 'Medium'; Day = 1000; Night = 500 }, @{ Name = 'Bright'; Day = 1400; Night = 700 }, @{ Name = 'Very bright'; Day = 1900; Night = 950 })
+$lightPackage = 'Kit - Police lights.oiv'
 # Online cars vanish in story mode without this. Version 1.7.1 fixed it for build 3889.
 $spawner = @{ Name = 'Add-On Vehicle Spawner'; Match = 'add.?on.?(vehicle.?)?(spawner|loader)'; Repo = 'ikt32/GTAVAddonLoader'; Page = 'https://www.gta5-mods.com/scripts/add-on-vehicle-spawner' }
 $helper = @{ Name = 'Online car helper'; Folder = '22-TrafficCars'; Mods = @($spawner) }
@@ -382,7 +385,7 @@ function Remove-Set($set) {
             }
         } finally { Remove-TempFolder $tmp }
         if ($left) {
-            $after = @(@($minimap, $forest) + @($realism | Where-Object { $_.NeedsPackage }) + $graphics + $trafficCars | Where-Object { $_.Name -ne $set.Name -and (Test-Have $_) } | ForEach-Object { $_.Name }) -join ' or '
+            $after = @(@($minimap, $forest) + @($realism | Where-Object { $_.NeedsPackage }) + $graphics + $trafficCars | Where-Object { $_.Name -ne $set.Name -and (Test-Have $_) } | ForEach-Object { $_.Name }) + @('Brighter police lights' | Where-Object { Test-Done $_ }) -join ' or '
             if ($code -eq 3) { Say "$($set.Name) was not removed. Another mod changed the same game files after it$(if ($after) { ", probably $after" }). Remove that one first, then this one. You can add it again afterward." Yellow }
             else { Say "There is no record of how $($set.Name) went in, so its game files were left alone. Undo everything can still take it out." Yellow }
             return
@@ -427,10 +430,10 @@ function Read-Oiv($path) {
     return @{ Xml = $d; Rels = $rels }
 }
 
-function Install-Oiv($path) {
+function Install-Oiv($path, $track = $true) {
     Wait-OpenIV
     $info = Read-Oiv $path; $d = $info.Xml; $rels = @($info.Rels)
-    Invoke-Installer @{ Track = $rels; TrackName = (Split-Path $path -Leaf) }
+    if ($track) { Invoke-Installer @{ Track = $rels; TrackName = (Split-Path $path -Leaf) } }
     $keep = Join-Path $KitRoot (Split-Path $path -Leaf); Copy-Item -LiteralPath $path $keep -Force
     $before = Get-FileStamps $rels
     Say "`nOpenIV will open an installer. Click Install, and choose the MODS FOLDER." Yellow
@@ -543,7 +546,7 @@ function Wait-OpenIV {
 }
 
 # Builds an OpenIV package that registers the cars and adds a gameconfig, so nothing is edited by hand.
-function New-CarPackage($packs, $config, $out, $extra = @{}, $title = 'cars', $drop = @()) {
+function New-CarPackage($packs, $config, $out, $extra = @{}, $title = 'cars', $drop = @(), $lines = $null) {
     Add-Type -AssemblyName System.IO.Compression
     $items = ($packs | ForEach-Object { '<add append="Last" xpath="/SMandatoryPacksData/Paths"><Item>dlcpacks:/' + [Security.SecurityElement]::Escape($_) + '/</Item></add>' }) -join "`n        "
     $gc = ''; if ($config) { $gc = '<add source="gameconfig.xml">common\data\gameconfig.xml</add>' }
@@ -552,6 +555,11 @@ function New-CarPackage($packs, $config, $out, $extra = @{}, $title = 'cars', $d
         $about = 'Takes a car pack out again.'
         $cut = ($drop | ForEach-Object { '<remove xpath="/SMandatoryPacksData/Paths/Item[.=&quot;dlcpacks:/' + [Security.SecurityElement]::Escape($_) + '/&quot;]" />' }) -join "`n        "
         $list = "<xml path=`"common\data\dlclist.xml`">`n        $cut`n      </xml>"
+    }
+    if ($lines) {
+        $about = 'Sets how bright police lights are.'
+        $set = ($lines.Keys | Sort-Object | ForEach-Object { "<replace line=`"$_`" condition=`"StartWith`">$_    $($lines[$_])</replace>" }) -join "`n        "
+        $list = "<text path=`"common\data\visualsettings.dat`" createIfNotExist=`"False`">`n        $set`n      </text>"
     }
     if ($extra.Count) { $about = 'Changes which cars drive around.'; $list = ($extra.Keys | Sort-Object | ForEach-Object { "<add source=`"$(Split-Path $_ -Leaf)`">$_</add>" }) -join "`n      " }
     $xml = @"
@@ -979,6 +987,61 @@ function Select-Vehicles {
     Say "`nThe new cars are in the sheriff garage. Play for a bit before adding another pack, so you know this one works." Yellow
 }
 
+# The brightness VisualV itself uses, read from its download
+function Get-VisualVLights {
+    $v = $graphics[0]; $src = Join-Path (Join-Path $KitRoot 'Downloads') $v.Folder; $r = @{}
+    if (-not (Test-Done $v.Name) -or -not (Test-Path -LiteralPath $src)) { return $r }
+    $f = Get-ChildItem -LiteralPath $src -File | Where-Object { $_.Name -match $v.Mods[-1].Match } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    if (-not $f) { return $r }
+    $tmp = New-TempFolder
+    try {
+        if ($f.Extension -eq '.oiv') { Copy-Item -LiteralPath $f.FullName $tmp } else { Expand-Packages $f $tmp }
+        $o = Get-ChildItem -LiteralPath $tmp -Recurse -File | Where-Object { $_.Name -match $v.Main } | Select-Object -First 1; if (-not $o) { return $r }
+        $zip = [IO.Compression.ZipFile]::OpenRead($o.FullName)
+        try {
+            $e = $zip.Entries | Where-Object { $_.Name -eq 'visualsettings.dat' } | Select-Object -First 1; if (-not $e) { return $r }
+            $rd = New-Object IO.StreamReader $e.Open(); try { $t = $rd.ReadToEnd() } finally { $rd.Close() }
+        } finally { $zip.Dispose() }
+        foreach ($m in [regex]::Matches($t, '(?m)^\s*(car\.(?:default|siren)light\.(?:day|night)\.emissive\.on)\s+([\d.]+)')) { $r[$m.Groups[1].Value] = $m.Groups[2].Value }
+    } finally { Remove-TempFolder $tmp }
+    return $r
+}
+
+function Install-Lights($lines, $track) {
+    $tmp = New-TempFolder
+    try { $o = Join-Path $tmp $lightPackage; New-CarPackage @() $null $o @{} 'police lights' @() $lines; Install-Oiv $o $track } finally { Remove-TempFolder $tmp }
+}
+
+function Set-PoliceLights {
+    $name = 'Brighter police lights'; $on = Test-Done $name
+    $opts = @($lightLevels | ForEach-Object { "$($_.Name)$(if ($on -and (Test-Done "lights:$($_.Name)")) { ' (now)' })" }); if ($on) { $opts += 'Back to normal' }
+    $i = Ask-Choice 'How bright should police lights be? Start with Bright if you use VisualV.' ($opts + 'Cancel')
+    $rels = @('mods/update/update.rpf|made by the kit')
+    if ($i -lt $lightLevels.Count) {
+        $l = $lightLevels[$i]; $lines = @{}
+        foreach ($k in 'default', 'siren') { $lines["car.${k}light.day.emissive.on"] = "$($l.Day).0"; $lines["car.${k}light.night.emissive.on"] = "$($l.Night).0" }
+        # Going from one level to another needs no second backup, as long as nothing else came after the first
+        $global:LASTEXITCODE = 0; & $installer @pass -Packages @($lightPackage) -PackageRels $rels -Check; $track = $LASTEXITCODE -ne 0
+        Install-Lights $lines $track
+        foreach ($x in $lightLevels) { Clear-Done "lights:$($x.Name)" }; Set-Done $name; Set-Done "lights:$($l.Name)"
+        Say "`nPolice lights are set to $($l.Name). Look at them at night on light stage 3, with Post FX and Shaders on Very High." Yellow
+        Say 'Some other lights, like taxi signs, get brighter too. Click this again to change it.' Yellow
+        return
+    }
+    if (-not $on -or $i -ne $lightLevels.Count) { return }
+    if (-not (Ask-YesNo 'This puts back the game files from before the brighter lights. Anything you changed in them yourself with OpenIV since then goes too. Go on?')) { Say 'Left as it was.'; return }
+    $global:LASTEXITCODE = 0; & $installer @pass -Packages @($lightPackage) -PackageRels $rels -Quiet
+    if ($LASTEXITCODE -eq 1) { throw 'That step did not finish. Fix the message above, then run this again.' }
+    if ($LASTEXITCODE -ne 0) {
+        $lines = Get-VisualVLights
+        if (-not $lines.Count) { Say 'Another mod changed the same game files after this, so the old numbers cannot be put back on their own. Remove the newer mod first, then click this again.' Yellow; return }
+        Say "Something else came after the brighter lights, so only VisualV's own numbers go back."
+        Install-Lights $lines $true
+    }
+    foreach ($x in $lightLevels) { Clear-Done "lights:$($x.Name)" }; Clear-Done $name
+    Say 'Police lights are back to normal.' Green
+}
+
 function Set-Graphics {
     $f = [IO.Path]::Combine([Environment]::GetFolderPath('MyDocuments'), 'Rockstar Games', 'GTA V', 'settings.xml')
     if (-not (Test-Path -LiteralPath $f) -or (Test-Done 'graphics')) { return }
@@ -1019,10 +1082,11 @@ try {
         Say "  14 Check for mod updates"
         Say '  15 Update this kit'
         Say '  16 Add a graphics mod'
-        Say "  17 Add more kinds of cars to traffic`n"
-        $Stage = (Read-Host 'Pick 1-17').Trim()
+        Say "  17 Add more kinds of cars to traffic"
+        Say "  18 Brighter police lights`n"
+        $Stage = (Read-Host 'Pick 1-18').Trim()
     }
-    if (@(1..17 | ForEach-Object { "$_" }) -notcontains $Stage) { throw 'Pick a number from 1 to 17.' }
+    if (@(1..18 | ForEach-Object { "$_" }) -notcontains $Stage) { throw 'Pick a number from 1 to 18.' }
     if ($Stage -eq '15') { Update-Kit; return }
     if (-not $GamePath) { $GamePath = & $installer -FindOnly }
     if ($Stage -eq '11') { & (Join-Path $PSScriptRoot 'Report.ps1') -GamePath $GamePath; return }
@@ -1112,6 +1176,11 @@ try {
         if ($g.Name -eq 'NaturalVision') { Say "`nThis one is large, so unpacking can take several minutes." Yellow }
         Install-SetPlus $g
         if (-not (Test-Done $g.Name)) { return }
+        if (Test-Done 'Brighter police lights') {
+            # It brings its own brightness numbers
+            Clear-Done 'Brighter police lights'; foreach ($x in $lightLevels) { Clear-Done "lights:$($x.Name)" }
+            Say "`nThis reset the police lights. Click Brighter police lights to set them again." Yellow
+        }
         Say "`nIn the game's graphics settings, use DirectX 11 and turn MSAA off." Yellow
         if ($g.Name -eq 'NaturalVision') {
             if (-not ((Test-Game 'dxgi.dll') -or (Test-Game 'd3d11.dll'))) { Say 'Its ReShade files were not recognized, so copy them from the ReShade folder in the download to beside GTA5.exe yourself. RTX and DLSS need them.' Yellow }
@@ -1120,6 +1189,7 @@ try {
         }
         return
     }
+    if ($Stage -eq '18') { Assert-Base; Set-PoliceLights; return }
     if ($Stage -eq '17') {
         Assert-Base
         $i = Ask-Choice 'Which traffic mod? Only one can be used at a time.' (@($trafficCars | ForEach-Object { Get-Label $_ }) + 'Cancel')

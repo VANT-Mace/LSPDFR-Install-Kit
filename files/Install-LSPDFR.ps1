@@ -1,6 +1,6 @@
 # Installs mod archives YOU downloaded into GTA V Legacy. Downloads nothing itself.
 # Replaced files are backed up, and Undo.bat reverses the most recent install.
-param([string]$GamePath, [string]$Source, [switch]$Undo, [switch]$UndoAll, [switch]$Yes, [switch]$Cars, [string[]]$Garage, [switch]$FindOnly, [switch]$KeepIni, [string]$Disable, [string[]]$Track, [string]$TrackName, [switch]$RemoveFiles, [string[]]$Also, [string[]]$Packages, [string[]]$PackageRels, [string]$Only, [string]$OnlyRel, [switch]$LightsOnly, [switch]$ResetGarage, [switch]$RemovePack, [switch]$Quiet, [string]$CarNames)
+param([string]$GamePath, [string]$Source, [switch]$Undo, [switch]$UndoAll, [switch]$Yes, [switch]$Cars, [string[]]$Garage, [switch]$FindOnly, [switch]$KeepIni, [string]$Disable, [string[]]$Track, [string]$TrackName, [switch]$RemoveFiles, [string[]]$Also, [string[]]$Packages, [string[]]$PackageRels, [string]$Only, [string]$OnlyRel, [switch]$LightsOnly, [switch]$ResetGarage, [switch]$RemovePack, [switch]$Quiet, [switch]$Check, [string]$CarNames)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'Common.ps1')
 if (-not $Source) { $Source = Join-Path $KitRoot 'Downloads' }
@@ -366,7 +366,7 @@ try {
     }
 
     # Puts back the game files an OpenIV package changed, if nothing else has changed them since.
-    # Exit codes: 3 means something newer is in the way, 4 means there is no record of it.
+    # Exit codes: 3 means something newer is in the way, 4 means there is no record of it. -Check only looks.
     if ($Packages) {
         $undone = 0; $slash = { param($x) $x -replace '\\', '/' }; $groups = @($PackageRels | ForEach-Object { , @($_ -split '\|' | ForEach-Object { & $slash $_ }) }); $want = @($groups | ForEach-Object { $_ } | Select-Object -Unique)
         $touched = { param($d)
@@ -383,6 +383,7 @@ try {
             $hit = $null; $newer = @()
             $all = @(& $sessions); [array]::Reverse($all)
             foreach ($d in $all) { $x = & $touched $d; if (& $isMine $d $x) { $hit = $d; break }; if (@($x | Where-Object { $want -contains $_ }).Count) { $l = @(& $lines $d 'oiv.txt'); $newer += $(if ($l.Count) { $l[0] -replace '\.oiv$', '' } else { "something added $($d.Name -replace '^(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d).*', '$1-$2-$3 at $4:$5')" }) } }
+            if ($Check) { exit $(if (-not $hit) { 4 } elseif ($newer.Count) { 3 } else { 0 }) }
             if (-not $hit) { if ($undone) { Say 'Put the game files back as they were before it.' Green; return }; exit 4 }
             if ($newer.Count -and $Quiet) { exit 3 }
             if ($newer.Count) { Say "Changed the same game files later: $($newer -join ', ')" Yellow; exit 3 }
