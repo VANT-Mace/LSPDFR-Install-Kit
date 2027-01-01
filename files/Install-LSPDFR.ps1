@@ -1,6 +1,6 @@
 # Installs mod archives YOU downloaded into GTA V Legacy. Downloads nothing itself.
 # Replaced files are backed up, and Undo.bat reverses the most recent install.
-param([string]$GamePath, [string]$Source, [switch]$Undo, [switch]$UndoAll, [switch]$Yes, [switch]$Cars, [string[]]$Garage, [switch]$FindOnly, [switch]$KeepIni, [string]$Disable, [string[]]$Track, [string]$TrackName, [switch]$RemoveFiles, [string[]]$Also, [string[]]$Packages, [string[]]$PackageRels, [string]$Only, [string]$OnlyRel, [switch]$LightsOnly, [switch]$ResetGarage, [string]$CarNames)
+param([string]$GamePath, [string]$Source, [switch]$Undo, [switch]$UndoAll, [switch]$Yes, [switch]$Cars, [string[]]$Garage, [switch]$FindOnly, [switch]$KeepIni, [string]$Disable, [string[]]$Track, [string]$TrackName, [switch]$RemoveFiles, [string[]]$Also, [string[]]$Packages, [string[]]$PackageRels, [string]$Only, [string]$OnlyRel, [switch]$LightsOnly, [switch]$ResetGarage, [switch]$RemovePack, [switch]$Quiet, [string]$CarNames)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'Common.ps1')
 if (-not $Source) { $Source = Join-Path $KitRoot 'Downloads' }
@@ -328,8 +328,13 @@ try {
 
     # Takes one mod's files out again. Everything removed is backed up first, so Undo everything still works.
     if ($RemoveFiles) {
-        $rels = @(); $others = @{}; $known = @{}
-        foreach ($d in & $sessions) { foreach ($l in & $lines $d 'mods.txt') { $a, $rel = $l -split "`t", 2; if ($a -match $Only) { $rels += $rel; $known[$a] = $true } else { $others[$rel] = $true } } }
+        $rels = @(); $others = @{}; $known = @{}; $packOf = @{}
+        if ($RemovePack) {
+            # The download this pack came from does not count as another mod. If all of it goes, so do all its lights.
+            $dlc = @(foreach ($d in & $sessions) { & $lines $d 'mods.txt' }) | Where-Object { $_ -match 'dlc\.rpf$' } | ForEach-Object { $a, $rel = $_ -split "`t", 2; New-Object PSObject -Property @{ From = $a; Rel = $rel } }
+            foreach ($g in $dlc | Group-Object From) { if (@($g.Group | Where-Object { $Also -contains $_.Rel }).Count) { $packOf[$g.Name] = -not @($g.Group | Where-Object { $Also -notcontains $_.Rel -and (Test-Path -LiteralPath (Join-Path $GamePath $_.Rel)) }).Count } }
+        }
+        foreach ($d in & $sessions) { foreach ($l in & $lines $d 'mods.txt') { $a, $rel = $l -split "`t", 2; if ($packOf.ContainsKey($a)) { if ($packOf[$a]) { $rels += $rel } } elseif ($a -match $Only) { $rels += $rel; $known[$a] = $true } else { $others[$rel] = $true } } }
         $tmp = New-TempFolder
         try {
             $n = 0
@@ -379,6 +384,7 @@ try {
             $all = @(& $sessions); [array]::Reverse($all)
             foreach ($d in $all) { $x = & $touched $d; if (& $isMine $d $x) { $hit = $d; break }; if (@($x | Where-Object { $want -contains $_ }).Count) { $l = @(& $lines $d 'oiv.txt'); $newer += $(if ($l.Count) { $l[0] -replace '\.oiv$', '' } else { "something added $($d.Name -replace '^(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d).*', '$1-$2-$3 at $4:$5')" }) } }
             if (-not $hit) { if ($undone) { Say 'Put the game files back as they were before it.' Green; return }; exit 4 }
+            if ($newer.Count -and $Quiet) { exit 3 }
             if ($newer.Count) { Say "Changed the same game files later: $($newer -join ', ')" Yellow; exit 3 }
             foreach ($rel in & $lines $hit 'added.txt') {
                 $t = Join-Path $GamePath $rel; if (-not $rel -or -not (Test-Path -LiteralPath $t)) { continue }
@@ -412,7 +418,7 @@ try {
         return
     }
 
-    if ($Garage) {
+    if ($Garage -or $ResetGarage) {
         $data = [IO.Path]::Combine('lspdfr', 'data'); $bk = Join-Path $bkRoot (Get-Date -Format 'yyyyMMdd-HHmmss-fff')
         New-Item -ItemType Directory -Force $bk | Out-Null
         foreach ($n in 'agency.xml', 'duty_selection.xml') {
@@ -424,8 +430,9 @@ try {
                 $first = Get-ChildItem -LiteralPath $bkRoot -Directory | Where-Object { $_.Name -notlike '*-undone' } | Sort-Object Name | ForEach-Object { Join-Path (Join-Path $_.FullName 'files') $rel } | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
                 if ($first) { Copy-Item -LiteralPath $first $t -Force }
             }
-            Add-ToGarage $t $Garage
+            if ($Garage) { Add-ToGarage $t $Garage }
         }
+        if (-not $Garage) { return }
         Say "Added $($Garage.Count) cars to the LSPDFR garage" Green; return
     }
 
@@ -498,6 +505,7 @@ try {
 
     if ($Cars) {
         if ($packs.Count -and -not $LightsOnly) {
+            [IO.File]::WriteAllText((Join-Path $bk 'oiv.txt'), "Car pack $(@($packs | Select-Object -Unique) -join ', ')")
             # OpenIV edits this copy next, so make sure undo can put it back
             $rel = [IO.Path]::Combine('mods', 'update', 'update.rpf'); $copy = Join-Path $GamePath $rel
             if (Test-Path -LiteralPath $copy) { Say 'Backing up mods\update\update.rpf (large file)...'; Backup-File $GamePath $bk $rel }
