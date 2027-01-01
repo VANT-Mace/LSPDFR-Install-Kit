@@ -133,6 +133,8 @@ namespace LspdfrKit
             {"ChgPat_PRML","Change main light pattern"},{"ChgPat_SECL","Change secondary light pattern"},{"ChgPat_WRNL","Change warning light pattern"},{"Sound_Ahorn","Air horn"},{"Sound_Manul","Manual siren"},
             {"Snd_SrnTon1","Siren tone 1"},{"Snd_SrnTon2","Siren tone 2"},{"Snd_SrnTon3","Siren tone 3"},{"Snd_SrnTon4","Siren tone 4"},{"Snd_SrnScan","Siren scan mode"},{"Snd_SrnPnic","Panic mode"},{"TogInfoPanl","ELS info panel"},{"TogKeysLock","Lock ELS keys"} };
 
+        static readonly Dictionary<string, string> menyoo = new Dictionary<string, string> { {"open_key","Open menu (time of day)"},{"FreeCamButton","Free camera"},{"SpoonerModeHotkey","Object editor"} };
+
         static bool IsMod(string n) { return Regex.IsMatch(n, "modif", RegexOptions.IgnoreCase) || n.EndsWith("Mod"); }
         static bool IsPad(string n) { return Regex.IsMatch(n, "controller|gamepad", RegexOptions.IgnoreCase); }
         static string Base(string n) { return Regex.Replace(Regex.Replace(n, "Mod$", ""), "modifier|modif|key|_", "", RegexOptions.IgnoreCase).ToLowerInvariant(); }
@@ -144,6 +146,9 @@ namespace LspdfrKit
             Add(all, game, Path.Combine(game, "plugins"), true, "*.ini");
             Add(all, game, Path.Combine(game, "scripts"), true, "*.ini");
             Add(all, game, game, false, "*.ini");
+            // Newer versions of Menyoo keep their keys in their own file and change them in the game
+            string my = Path.Combine(game, "menyooStuff");
+            if (!File.Exists(Path.Combine(my, "Keybinds.xml"))) Add(all, game, my, false, "menyooConfig.ini");
             return all;
         }
 
@@ -162,6 +167,7 @@ namespace LspdfrKit
             string name = Path.GetFileNameWithoutExtension(f);
             if (name.ToLowerInvariant() == "keys") return "LSPDFR";
             if (name == "ELS") return "ELS lighting";
+            if (name == "menyooConfig") return "Menyoo";
             string rel = f.Substring(game.Length).TrimStart('\\', '/').Replace('\\', '/');
             Match m = Regex.Match(rel, "^plugins/(?:lspdfr/)?([^/]+)/", RegexOptions.IgnoreCase);
             if (!m.Success || m.Groups[1].Value.ToLowerInvariant() == "lspdfr") return KeyBook.Words(name);
@@ -184,6 +190,11 @@ namespace LspdfrKit
                     {
                         if (i.Section.ToUpperInvariant() != "CONTROL" || !int.TryParse(i.Value, out n)) continue;
                         string t; found.Add(new Binding { Key = i, Codes = true, Mod = f.Mod, Action = els.TryGetValue(i.Name, out t) ? t : KeyBook.Words(i.Name), Fixed = i.Name == "TogInfoPanl" ? "Ctrl + " : "" });
+                        continue;
+                    }
+                    if (f.Mod == "Menyoo")
+                    {
+                        string t; if (menyoo.TryGetValue(i.Name, out t) && int.TryParse(i.Value, out n)) found.Add(new Binding { Key = i, Codes = true, Mod = f.Mod, Action = t });
                         continue;
                     }
                     if (IsMod(i.Name) || int.TryParse(i.Value, out n)) continue;

@@ -8,7 +8,7 @@ using System.Text;
 using System.Windows.Forms;
 
 [assembly: System.Reflection.AssemblyTitle("LSPDFR Setup Kit")]
-[assembly: System.Reflection.AssemblyVersion("0.4.1.0")]
+[assembly: System.Reflection.AssemblyVersion("0.4.2.0")]
 
 namespace LspdfrKit
 {
@@ -60,7 +60,7 @@ namespace LspdfrKit
             Text = "LSPDFR Setup Kit";
             BackColor = Bg; ForeColor = Fg;
             Font = new Font("Segoe UI", 9.5f);
-            ClientSize = new Size(1060, 837); MinimumSize = new Size(1000, 640);
+            ClientSize = new Size(1060, 870); MinimumSize = new Size(1000, 640);
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
             StartPosition = FormStartPosition.CenterScreen;
             Build();
@@ -95,6 +95,7 @@ namespace LspdfrKit
             AddAction(left, "Real Traffic AI", "4", "", ref y, false);
             AddAction(left, "AIDispatch", "5", "1", ref y, false);
             AddAction(left, "BlueLine Realism (paid)", "5", "2", ref y, false);
+            AddAction(left, "Change time of day", "19", "", ref y, false);
             y = Heading(left, "TOOLS", y);
             Button repair = MakeButton("Check and repair", Card); repair.ForeColor = Yellow; Place(left, repair, ref y);
             repair.Click += delegate { Start("12", "", "Check and repair"); };
@@ -139,7 +140,7 @@ namespace LspdfrKit
             change.Click += delegate { PickGame(); };
             top.Controls.Add(pathLabel); top.Controls.Add(change);
             string[] names = { "LSPDFR", "Policing Redefined", "MDT Pro (CAD)", "UnitedCallouts", "ELS lighting", "Police cars", "Extra callouts", "Street-name map", "Location display", "Forest map", "Real Traffic AI", "AI dispatch",
-                "Risky stops", "Spotlight", "Siren cutoff", "Deadly Weapons", "Ambient events", "EUP uniforms", "Graphics mod", "Traffic cars" };
+                "Risky stops", "Spotlight", "Time menu", "Deadly Weapons", "Ambient events", "EUP uniforms", "Graphics mod", "Traffic cars" };
             TableLayoutPanel grid = new TableLayoutPanel { Location = new Point(14, 52), Size = new Size(top.Width - 30, 138), Anchor = pathLabel.Anchor, ColumnCount = 5, RowCount = 4, BackColor = Card, Padding = new Padding(8, 6, 8, 6) };
             for (int i = 0; i < 5; i++) grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20f));
             for (int i = 0; i < 4; i++) grid.RowStyles.Add(new RowStyle(SizeType.Percent, 25f));
@@ -290,7 +291,7 @@ namespace LspdfrKit
             Mark("Real Traffic AI", Any("scripts", "real*traffic*") || (Any("scripts", "*.dll") && done.Contains("\nTraffic AI\n")), null);
             Mark("Risky stops", Has("plugins", "LSPDFR", "RiskierTrafficStops.dll"), null);
             Mark("Spotlight", Has("plugins", "Spotlight.dll"), null);
-            Mark("Siren cutoff", Any(Path.Combine("plugins", "LSPDFR"), "Smart*Siren*.dll") || Any("plugins", "Smart*Siren*.dll"), null);
+            Mark("Time menu", Has("Menyoo.asi"), null);
             Mark("Deadly Weapons", Any(Path.Combine("plugins", "LSPDFR"), "DeadlyWeapons*.dll"), null);
             Mark("Ambient events", Has("plugins", "LSPDFR", "ImmersiveAmbientEvents.dll"), null);
             Mark("EUP uniforms", Has("plugins", "EUPMenu.dll") && done.Contains("\nUniforms\n"), null);

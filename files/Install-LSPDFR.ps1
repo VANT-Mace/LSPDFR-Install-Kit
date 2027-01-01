@@ -147,6 +147,15 @@ function Get-Plan($dir, $archive = '') {
         }
         return
     }
+    $my = @($files | Where-Object { $_.Name -eq 'Menyoo.asi' })
+    if ($my.Count -eq 1) {
+        $base = $my[0].Directory.FullName
+        foreach ($f in Get-ChildItem -LiteralPath $base -Recurse -File) {
+            $rel = $f.FullName.Substring($base.Length).TrimStart('\', '/')
+            if ($rel -match '^menyooStuff[\\/]' -or $rel -eq 'Menyoo.asi') { [pscustomobject]@{ From = $f.FullName; Rel = $rel } }
+        }
+        return
+    }
     $hud = @($files | Where-Object { $_.Name -eq 'SimpleHUD.asi' })
     if ($hud.Count -eq 1) {
         $base = $hud[0].Directory.FullName
