@@ -39,7 +39,7 @@ EXTRAS (ADD ONE AT A TIME, PLAY A SHIFT AFTER EACH)
                       installed, turn postals off in SimpleHUD.ini.
   Forest map          Thicker woods. Also through OpenIV.
   Realism add-ons     Riskier Traffic Stops, Spotlight, Deadly Weapons,
-                      Immersive Ambient Events and EUP uniforms.
+                      Immersive Ambient Events, gas and EUP uniforms.
                       Tick the ones you want. EUP goes in through OpenIV.
   Other vehicles      A box with every car pack: ones the kit can get, ones
                       you put in the Cars folder, and ones you have. Tick one
@@ -48,11 +48,15 @@ EXTRAS (ADD ONE AT A TIME, PLAY A SHIFT AFTER EACH)
                       DLSS. One at a time. Both go in through OpenIV.
   Brighter police     Three levels, for ELS and normal police lights. Goes in
   lights              through OpenIV. Click it again to change or undo it.
+  Realistic driving   Drive V: real weight, grip, power and crash damage. It
+                      can also list how each car in your packs drives, and
+                      point out numbers that look wrong. Goes in through
+                      OpenIV.
   Traffic cars        Los Angeles Traffic or Traffic Variety: more kinds of
                       cars on the road. One at a time, through OpenIV. Also
                       adds Add-On Vehicle Spawner (F5 in the game), because
                       online cars vanish in story mode without it.
-  Change time of day  Menyoo, a trainer. Its Time Options jump to night, noon
+  Trainer             Menyoo. Its Time Options jump to night, noon
                       or any hour, and can stop the clock. The kit picks a
                       free key for it and tells you which.
 

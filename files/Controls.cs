@@ -133,7 +133,7 @@ namespace LspdfrKit
             {"ChgPat_PRML","Change main light pattern"},{"ChgPat_SECL","Change secondary light pattern"},{"ChgPat_WRNL","Change warning light pattern"},{"Sound_Ahorn","Air horn"},{"Sound_Manul","Manual siren"},
             {"Snd_SrnTon1","Siren tone 1"},{"Snd_SrnTon2","Siren tone 2"},{"Snd_SrnTon3","Siren tone 3"},{"Snd_SrnTon4","Siren tone 4"},{"Snd_SrnScan","Siren scan mode"},{"Snd_SrnPnic","Panic mode"},{"TogInfoPanl","ELS info panel"},{"TogKeysLock","Lock ELS keys"} };
 
-        static readonly Dictionary<string, string> menyoo = new Dictionary<string, string> { {"open_key","Open menu (time of day)"},{"FreeCamButton","Free camera"},{"SpoonerModeHotkey","Object editor"} };
+        static readonly Dictionary<string, string> menyoo = new Dictionary<string, string> { {"open_key","Open menu"},{"FreeCamButton","Free camera"},{"SpoonerModeHotkey","Object editor"} };
 
         static bool IsMod(string n) { return Regex.IsMatch(n, "modif", RegexOptions.IgnoreCase) || n.EndsWith("Mod"); }
         static bool IsPad(string n) { return Regex.IsMatch(n, "controller|gamepad", RegexOptions.IgnoreCase); }
@@ -167,7 +167,7 @@ namespace LspdfrKit
             string name = Path.GetFileNameWithoutExtension(f);
             if (name.ToLowerInvariant() == "keys") return "LSPDFR";
             if (name == "ELS") return "ELS lighting";
-            if (name == "menyooConfig") return "Menyoo";
+            if (name == "menyooConfig") return "Trainer";
             string rel = f.Substring(game.Length).TrimStart('\\', '/').Replace('\\', '/');
             Match m = Regex.Match(rel, "^plugins/(?:lspdfr/)?([^/]+)/", RegexOptions.IgnoreCase);
             if (!m.Success || m.Groups[1].Value.ToLowerInvariant() == "lspdfr") return KeyBook.Words(name);
@@ -192,7 +192,7 @@ namespace LspdfrKit
                         string t; found.Add(new Binding { Key = i, Codes = true, Mod = f.Mod, Action = els.TryGetValue(i.Name, out t) ? t : KeyBook.Words(i.Name), Fixed = i.Name == "TogInfoPanl" ? "Ctrl + " : "" });
                         continue;
                     }
-                    if (f.Mod == "Menyoo")
+                    if (f.Mod == "Trainer")
                     {
                         string t; if (menyoo.TryGetValue(i.Name, out t) && int.TryParse(i.Value, out n)) found.Add(new Binding { Key = i, Codes = true, Mod = f.Mod, Action = t });
                         continue;

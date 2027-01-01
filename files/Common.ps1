@@ -63,6 +63,14 @@ function Ask-Updates($title, $options) {
     return @($a -split ',' | Where-Object { $_ -match '^\d+$' -and [int]$_ -lt $options.Count } | ForEach-Object { [int]$_ } | Select-Object -Unique)
 }
 # Windows PowerShell stops at 260 characters, and some mods have very long names inside, so temp folders are kept short
+# One line about how a car drives, for the screen and the log file
+function Format-Handling($c) {
+    if (-not $c.Own) { return "$($c.Car): uses the game's own '$($c.Handling)' handling" }
+    $drive = if ($c.Front -le 0.05) { 'rear-wheel' } elseif ($c.Front -ge 0.95) { 'front-wheel' } else { "all-wheel, $([int]($c.Front * 100))% front" }
+    $t = "$($c.Car): own handling '$($c.Handling)', $($c.Mass) kg, $drive, power $($c.Power), top $($c.Top), drag $($c.Drag), brakes $($c.Brake), grip $($c.GripMax)/$($c.GripMin), suspension $($c.Suspension), weight height $($c.Height)"
+    if ($c.Notes.Count) { $t += ". CHECK: $($c.Notes -join ', ')" }
+    return $t
+}
 function New-TempFolder {
     $d = Join-Path ([IO.Path]::GetTempPath()) ('lk' + [guid]::NewGuid().ToString('N').Substring(0, 6)); New-Item -ItemType Directory $d | Out-Null; return $d
 }

@@ -8,7 +8,7 @@ using System.Text;
 using System.Windows.Forms;
 
 [assembly: System.Reflection.AssemblyTitle("LSPDFR Setup Kit")]
-[assembly: System.Reflection.AssemblyVersion("0.4.2.0")]
+[assembly: System.Reflection.AssemblyVersion("0.4.3.0")]
 
 namespace LspdfrKit
 {
@@ -60,7 +60,7 @@ namespace LspdfrKit
             Text = "LSPDFR Setup Kit";
             BackColor = Bg; ForeColor = Fg;
             Font = new Font("Segoe UI", 9.5f);
-            ClientSize = new Size(1060, 870); MinimumSize = new Size(1000, 640);
+            ClientSize = new Size(1060, 903); MinimumSize = new Size(1000, 640);
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
             StartPosition = FormStartPosition.CenterScreen;
             Build();
@@ -91,11 +91,12 @@ namespace LspdfrKit
             AddAction(left, "Realism add-ons", "13", "", ref y, false);
             AddAction(left, "Graphics mod (RTX, DLSS)", "16", "", ref y, false);
             AddAction(left, "Brighter police lights", "18", "", ref y, false);
+            AddAction(left, "Realistic driving", "20", "", ref y, false);
             AddAction(left, "Traffic cars (more variety)", "17", "", ref y, false);
             AddAction(left, "Real Traffic AI", "4", "", ref y, false);
             AddAction(left, "AIDispatch", "5", "1", ref y, false);
             AddAction(left, "BlueLine Realism (paid)", "5", "2", ref y, false);
-            AddAction(left, "Change time of day", "19", "", ref y, false);
+            AddAction(left, "Trainer (time of day)", "19", "", ref y, false);
             y = Heading(left, "TOOLS", y);
             Button repair = MakeButton("Check and repair", Card); repair.ForeColor = Yellow; Place(left, repair, ref y);
             repair.Click += delegate { Start("12", "", "Check and repair"); };
@@ -133,17 +134,17 @@ namespace LspdfrKit
             bottom.Controls.AddRange(new Control[] { stateLabel, bar, buttons });
 
             // Top: game folder and checkmarks
-            Panel top = new Panel { Dock = DockStyle.Top, Size = new Size(774, 202), BackColor = Bg };
+            Panel top = new Panel { Dock = DockStyle.Top, Size = new Size(774, 236), BackColor = Bg };
             top.Controls.Add(new Label { Text = "GTA V folder", ForeColor = Dim, Location = new Point(18, 16), Size = new Size(92, 20) });
             pathLabel.Location = new Point(112, 16); pathLabel.Size = new Size(top.Width - 230, 20); pathLabel.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right; pathLabel.AutoEllipsis = true; pathLabel.Text = "Looking for it...";
             change = MakeButton("Change", Card); change.Size = new Size(84, 28); change.Location = new Point(top.Width - 100, 11); change.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             change.Click += delegate { PickGame(); };
             top.Controls.Add(pathLabel); top.Controls.Add(change);
             string[] names = { "LSPDFR", "Policing Redefined", "MDT Pro (CAD)", "UnitedCallouts", "ELS lighting", "Police cars", "Extra callouts", "Street-name map", "Location display", "Forest map", "Real Traffic AI", "AI dispatch",
-                "Risky stops", "Spotlight", "Time menu", "Deadly Weapons", "Ambient events", "EUP uniforms", "Graphics mod", "Traffic cars" };
-            TableLayoutPanel grid = new TableLayoutPanel { Location = new Point(14, 52), Size = new Size(top.Width - 30, 138), Anchor = pathLabel.Anchor, ColumnCount = 5, RowCount = 4, BackColor = Card, Padding = new Padding(8, 6, 8, 6) };
+                "Risky stops", "Spotlight", "Trainer", "Deadly Weapons", "Ambient events", "EUP uniforms", "Graphics mod", "Traffic cars", "Realistic driving", "Gas" };
+            TableLayoutPanel grid = new TableLayoutPanel { Location = new Point(14, 52), Size = new Size(top.Width - 30, 172), Anchor = pathLabel.Anchor, ColumnCount = 5, RowCount = 5, BackColor = Card, Padding = new Padding(8, 6, 8, 6) };
             for (int i = 0; i < 5; i++) grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20f));
-            for (int i = 0; i < 4; i++) grid.RowStyles.Add(new RowStyle(SizeType.Percent, 25f));
+            for (int i = 0; i < 5; i++) grid.RowStyles.Add(new RowStyle(SizeType.Percent, 20f));
             for (int i = 0; i < names.Length; i++)
             {
                 Label l = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, ForeColor = Dim, Text = "\u25CB  " + names[i], AutoEllipsis = true };
@@ -291,7 +292,7 @@ namespace LspdfrKit
             Mark("Real Traffic AI", Any("scripts", "real*traffic*") || (Any("scripts", "*.dll") && done.Contains("\nTraffic AI\n")), null);
             Mark("Risky stops", Has("plugins", "LSPDFR", "RiskierTrafficStops.dll"), null);
             Mark("Spotlight", Has("plugins", "Spotlight.dll"), null);
-            Mark("Time menu", Has("Menyoo.asi"), null);
+            Mark("Trainer", Has("Menyoo.asi"), null);
             Mark("Deadly Weapons", Any(Path.Combine("plugins", "LSPDFR"), "DeadlyWeapons*.dll"), null);
             Mark("Ambient events", Has("plugins", "LSPDFR", "ImmersiveAmbientEvents.dll"), null);
             Mark("EUP uniforms", Has("plugins", "EUPMenu.dll") && done.Contains("\nUniforms\n"), null);
@@ -299,6 +300,8 @@ namespace LspdfrKit
             Mark("Graphics mod", game != "" && look != "", look);
             string cars2 = done.Contains("\nLos Angeles Traffic\n") ? "LA Traffic" : done.Contains("\nTraffic Variety\n") ? "Traffic Variety" : "";
             Mark("Traffic cars", game != "" && cars2 != "", cars2);
+            Mark("Realistic driving", game != "" && done.Contains("\nRealistic driving\n"), null);
+            Mark("Gas", Any(Path.Combine("plugins", "LSPDFR"), "*Fuel*.dll") || Any("plugins", "*Fuel*.dll"), null);
             Mark("AI dispatch", voice != "", voice);
         }
 
