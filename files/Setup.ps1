@@ -1083,7 +1083,8 @@ function Set-RideKeys($new) {
     foreach ($s in $new) {
         $f = Find-PluginIni $s.Ini; $t = if ($f) { [IO.File]::ReadAllText($f.FullName) } else { '' }; $n = $t
         if ($s.Name -eq 'Seatbelt') {
-            $k = Get-FreeLetter; $n = [regex]::Replace($t, '(?im)^([^;#=\r\n]*=\s*"?)LControlKey\b', "`${1}$k")
+            $k = Get-FreeLetter; $n = [regex]::Replace($t, '(?im)^(\s*"?(?:SeatbeltKeyboardKey|SeatbeltKey|KeyboardKey)"?\s*[=:]\s*"?)\w+', "`${1}$k"); if ($n -eq $t) { $n = [regex]::Replace($t, '(?im)^([^;#=:\r\n]*(?<!Modifier)Key\w*\s*[=:]\s*"?)(LControlKey|LeftControl|LControl)\b', "`${1}$k") }
+            if ($n -eq $t) { Write-Log "Seatbelt settings: $(if ($f) { $f.FullName } else { 'no file' }): $((@($t -split '\r?\n' | Where-Object { $_ -match '(?i)key' } | Select-Object -First 8)) -join ' / ')" }
             if ($n -ne $t) { Say "Seatbelt: press $(@{ OemPeriod = '. (period)'; Oemcomma = ', (comma)' }[$k] + $(if ($k.Length -eq 1) { $k })) to buckle and unbuckle." Yellow }
             else { Say 'Seatbelt: it uses Left Ctrl, which is also part of Ctrl + B for backup. Change it in Edit controls, or type OpenSeatbeltSettings in the F4 console.' Yellow }
         }

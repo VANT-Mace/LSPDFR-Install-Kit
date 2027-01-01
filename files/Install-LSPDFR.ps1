@@ -437,7 +437,9 @@ try {
                 $n++; try { Expand-Mod $m (Join-Path $tmp "$n"); $rels += @(Get-Plan (Join-Path $tmp "$n") $m.Name | ForEach-Object { $_.Rel }) } catch { Write-Log "Could not read $($m.Name): $($_.Exception.Message)" }
             }
         } finally { Remove-TempFolder $tmp }
-        $rels = @($rels + $Also | Where-Object { $_ -and -not $shared.ContainsKey((Split-Path $_ -Leaf)) -and -not $others[$_] } | Select-Object -Unique | Where-Object { Test-Path -LiteralPath (Join-Path $GamePath $_) -PathType Leaf })
+        # Windows sees Plugins\x and plugins/x as the same file, so each one counts once
+        $seen = @{}; $once = { param($x) $k = $x -replace '/', '\'; if ($seen.ContainsKey($k)) { return $false }; $seen[$k] = $true; return $true }
+        $rels = @($rels + $Also | Where-Object { $_ -and -not $shared.ContainsKey((Split-Path $_ -Leaf)) -and -not $others[$_] } | Where-Object { & $once $_ } | Where-Object { Test-Path -LiteralPath (Join-Path $GamePath $_) -PathType Leaf })
         if (-not $rels.Count) { Write-Log 'None of its plain files are in the game folder.'; return }
         $old = @(& $sessions | Where-Object { -not (Test-Path -LiteralPath (Join-Path $_.FullName 'removed.txt')) })
         $bk = Join-Path $bkRoot (Get-Date -Format 'yyyyMMdd-HHmmss-fff'); New-Item -ItemType Directory -Force $bk | Out-Null
