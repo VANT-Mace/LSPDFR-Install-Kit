@@ -136,7 +136,7 @@ function Get-Plan($dir, $archive = '') {
             return
         }
     }
-    $adj = @($files | Where-Object { $_.Name -match '^(PackfileLimit|Heap)Adjuster\.(asi|ini)$' })
+    $adj = @($files | Where-Object { $_.Name -match '^((PackfileLimit|Heap|Resource)Adjuster|GTAV\.ResourceAdjuster)\.(asi|ini)$' })
     if ($adj | Where-Object { $_.Extension -eq '.asi' }) { foreach ($f in $adj) { [pscustomobject]@{ From = $f.FullName; Rel = $f.Name } }; return }
     $spawn = @($files | Where-Object { $_.Name -eq 'AddonSpawner.asi' })
     if ($spawn.Count -eq 1) {
@@ -191,6 +191,16 @@ function Get-Plan($dir, $archive = '') {
         foreach ($f in $files | Where-Object { '.txt', '.md', '.pdf', '.url', '.html', '.png', '.jpg' -notcontains $_.Extension }) {
             if ('LemonUI.RagePluginHook.dll', 'RAGENativeUI.dll' -contains $f.Name) { [pscustomobject]@{ From = $f.FullName; Rel = $f.Name } }
             elseif ($f.Name -notmatch '^(LemonUI|RagePluginHook|LSPD First Response)' -and $f.FullName.StartsWith($base)) { [pscustomobject]@{ From = $f.FullName; Rel = [IO.Path]::Combine($into, $f.FullName.Substring($base.Length).TrimStart('\', '/')) } }
+        }
+        return
+    }
+    # Driving plugins without a plugins folder. They run from plugins, and their shared libraries sit beside the game.
+    $ride = @($files | Where-Object { $_.Name -match '^(Seatbelt|TurnSignalV|Simple ?Speedometer)\.dll$' })
+    if ($ride.Count -eq 1) {
+        $base = $ride[0].Directory.FullName
+        foreach ($f in $files | Where-Object { '.txt', '.md', '.pdf', '.url', '.html', '.png', '.jpg', '.pdb' -notcontains $_.Extension -and $_.FullName.StartsWith($base) }) {
+            if ($f.Name -match '^(NAudio(\.\w+)?|RAGENativeUI)\.dll$') { [pscustomobject]@{ From = $f.FullName; Rel = $f.Name } }
+            elseif ($f.Name -notmatch '^(RagePluginHook|LSPD First Response)') { [pscustomobject]@{ From = $f.FullName; Rel = [IO.Path]::Combine('plugins', $f.FullName.Substring($base.Length).TrimStart('\', '/')) } }
         }
         return
     }

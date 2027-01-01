@@ -8,7 +8,7 @@ using System.Text;
 using System.Windows.Forms;
 
 [assembly: System.Reflection.AssemblyTitle("LSPDFR Setup Kit")]
-[assembly: System.Reflection.AssemblyVersion("0.4.4.0")]
+[assembly: System.Reflection.AssemblyVersion("0.4.5.0")]
 
 namespace LspdfrKit
 {
@@ -141,7 +141,7 @@ namespace LspdfrKit
             change.Click += delegate { PickGame(); };
             top.Controls.Add(pathLabel); top.Controls.Add(change);
             string[] names = { "LSPDFR", "Policing Redefined", "MDT Pro (CAD)", "UnitedCallouts", "ELS lighting", "Police cars", "Extra callouts", "Street-name map", "Location display", "Forest map", "Real Traffic AI", "AI dispatch",
-                "Risky stops", "Spotlight", "Trainer", "Deadly Weapons", "Ambient events", "EUP uniforms", "Graphics mod", "Traffic cars", "Realistic driving", "Gas" };
+                "Risky stops", "Spotlight", "Trainer", "Deadly Weapons", "Ambient events", "EUP uniforms", "Graphics mod", "Traffic cars", "Realistic driving", "Gas", "Seatbelt", "Blinkers", "Speedometer" };
             TableLayoutPanel grid = new TableLayoutPanel { Location = new Point(14, 52), Size = new Size(top.Width - 30, 172), Anchor = pathLabel.Anchor, ColumnCount = 5, RowCount = 5, BackColor = Card, Padding = new Padding(8, 6, 8, 6) };
             for (int i = 0; i < 5; i++) grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20f));
             for (int i = 0; i < 5; i++) grid.RowStyles.Add(new RowStyle(SizeType.Percent, 20f));
@@ -302,6 +302,9 @@ namespace LspdfrKit
             Mark("Traffic cars", game != "" && cars2 != "", cars2);
             Mark("Realistic driving", game != "" && done.Contains("\nRealistic driving\n"), null);
             Mark("Gas", Any(Path.Combine("plugins", "LSPDFR"), "*Fuel*.dll") || Any("plugins", "*Fuel*.dll"), null);
+            Mark("Seatbelt", Has("plugins", "Seatbelt.dll"), null);
+            Mark("Blinkers", Has("plugins", "TurnSignalV.dll"), null);
+            Mark("Speedometer", Any("plugins", "*Speedometer*.dll"), null);
             Mark("AI dispatch", voice != "", voice);
         }
 
