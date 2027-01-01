@@ -40,7 +40,7 @@ $minimap = @{ Name = 'Street-name map'; Folder = '11-Minimap'; Mods = @($shv, $s
 $location = @{ Name = 'Location display'; Folder = '12-Location'; Mods = @($shv,
     @{ Name = 'Packfile Limit Adjuster'; Match = 'packfile'; Page = 'https://www.gta5-mods.com/tools/packfile-limit-adjuster' },
     @{ Name = 'SimpleHUD'; Match = 'simple.?hud'; Page = "$lc/scripts/39944-simplehud/" }) }
-$forest = @{ Name = 'Forest map'; Folder = '13-Forest'; Mods = @($shv, $shvdn,
+$forest = @{ Name = 'Forest map'; Folder = '13-Forest'; Parts = 'Which parts of the forest do you want? North is Blaine County, south is around Los Santos.'; Mods = @($shv, $shvdn,
     @{ Name = 'Forests of San Andreas'; Match = 'forest|fosa'; Page = 'https://www.gta5-mods.com/maps/forests-of-san-andreas-revised'; Tip = 'Get the file ending in -SP (single-player).' }) }
 $exts = '.zip', '.rar', '.7z', '.oiv'
 $voice = @(
@@ -217,14 +217,14 @@ function Invoke-Installer($opts) {
 }
 
 # Takes OpenIV packages out of an archive without its folders, because those can make the path too long.
-# If there are none, it unpacks everything.
+# Packages for GTA V Enhanced are left out, because this kit is for Legacy. If there are none, it unpacks everything.
 function Expand-Packages($file, $dest) {
     if ($file.Extension -eq '.zip') {
         Add-Type -AssemblyName System.IO.Compression.FileSystem
         $zip = [IO.Compression.ZipFile]::OpenRead($file.FullName)
         try {
             $n = 0
-            foreach ($e in $zip.Entries | Where-Object { $_.Name -like '*.oiv' }) {
+            foreach ($e in $zip.Entries | Where-Object { $_.Name -like '*.oiv' -and $_.FullName -notmatch 'enhanced' }) {
                 $to = Join-Path $dest $e.Name; if (Test-Path -LiteralPath $to) { $n++; $to = Join-Path $dest "$n $($e.Name)" }
                 [IO.Compression.ZipFileExtensions]::ExtractToFile($e, $to)
             }
@@ -234,7 +234,7 @@ function Expand-Packages($file, $dest) {
     }
     $z = @("$env:ProgramFiles\7-Zip\7z.exe", "${env:ProgramFiles(x86)}\7-Zip\7z.exe") | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
     if ($z) {
-        & $z e $file.FullName "-o$dest" '*.oiv' -r -aou -y | Out-Null
+        & $z e $file.FullName "-o$dest" '*.oiv' -r '-xr!*enhanced*' '-xr!*Enhanced*' -aou -y | Out-Null
         if (-not @(Get-ChildItem -LiteralPath $dest -File -Filter '*.oiv').Count) { & $z x $file.FullName "-o$dest" -y | Out-Null }
         return
     }
@@ -255,8 +255,13 @@ function Install-SetPlus($set) {
         foreach ($f in Get-ChildItem -LiteralPath $src -File | Where-Object { $_.Name -match $last.Match }) {
             if ($f.Extension -eq '.oiv') { Copy-Item -LiteralPath $f.FullName $tmp } else { Expand-Packages $f $tmp }
         }
-        $oiv = @(Get-ChildItem -LiteralPath $tmp -Recurse -File -Filter '*.oiv' | Where-Object { $_.Name -notmatch 'uninstall|remove' })
-        if ($oiv.Count) { $pick = 0; if ($oiv.Count -gt 1) { $pick = Ask-Choice 'Which package do you want?' @($oiv | ForEach-Object { $_.Name }) }; Install-Oiv $oiv[$pick].FullName }
+        $oiv = @(Get-ChildItem -LiteralPath $tmp -Recurse -File -Filter '*.oiv' | Where-Object { $_.Name -notmatch 'uninstall|remove|compatib' -and $_.FullName.Substring($tmp.Length) -notmatch 'enhanced' } | Sort-Object Name)
+        if ($oiv.Count -gt 1 -and $set.Parts) {
+            $picked = @(Ask-Many $set.Parts @($oiv | ForEach-Object { $_.BaseName }))
+            if (-not $picked.Count) { Say 'Nothing picked.' Yellow; return }
+            foreach ($i in $picked) { Say "`n$($oiv[$i].BaseName)" Cyan; Install-Oiv $oiv[$i].FullName }
+        }
+        elseif ($oiv.Count) { $pick = 0; if ($oiv.Count -gt 1) { $pick = Ask-Choice 'Which package do you want?' @($oiv | ForEach-Object { $_.Name }) }; Install-Oiv $oiv[$pick].FullName }
         elseif (@(Get-ChildItem -LiteralPath $tmp -Recurse -File -Filter 'dlc.rpf').Count) { Install-Cars $src '' $false }
         elseif ($set.NeedsPackage) { throw "$($last.Name) has no OpenIV package inside, so it needs installing by hand. Its instructions are in the download." }
     } finally { Remove-TempFolder $tmp }
@@ -509,7 +514,7 @@ function Set-EditorKey {
 function Get-AddedPacks {
     $d = [IO.Path]::Combine($pass.GamePath, 'mods', 'update', 'x64', 'dlcpacks')
     if (-not (Test-Path -LiteralPath $d)) { return , @() }
-    return , @(Get-ChildItem -LiteralPath $d -Directory | Where-Object { $_.Name -notmatch '^(mp|patchday\d|patch\d|patch2day|spupgrade)|eup' } | ForEach-Object { @{ Name = $_.Name; File = (Join-Path $_.FullName 'dlc.rpf') } } | Where-Object { Test-Path -LiteralPath $_.File })
+    return , @(Get-ChildItem -LiteralPath $d -Directory | Where-Object { $_.Name -notmatch '^(mp|patchday\d|patch\d|patch2day|spupgrade)|eup|forest' } | ForEach-Object { @{ Name = $_.Name; File = (Join-Path $_.FullName 'dlc.rpf') } } | Where-Object { Test-Path -LiteralPath $_.File })
 }
 
 # A freshly unzipped kit does not know what an older copy installed
