@@ -64,7 +64,7 @@ $realism = @(
         @{ Name = 'EUP Menu'; Match = 'eup.?menu'; Page = "$lc/scripts/13245-eup-menu/" },
         @{ Name = 'EUP Law and Order'; Match = 'eup(?!.?menu)|law.{0,5}order'; Page = 'https://www.lcpdfr.com/files/file/8151-emergency-uniforms-pack/'; Tip = 'Choose the OIV version, not LML. It is 1.8 GB.'; Minutes = 120 }) })
 $graphics = @(
-    @{ Name = 'VisualV'; Folder = '20-VisualV'; Label = 'VisualV: free, better weather and lighting, light on your PC'; NeedsPackage = $true; Mods = @(
+    @{ Name = 'VisualV'; Folder = '20-VisualV'; Label = 'VisualV: free, better weather and lighting, light on your PC'; NeedsPackage = $true; Main = '^visual.?v[\s\d._-]*(\(?legacy\)?)?\.oiv$'; Mods = @(
         @{ Name = 'VisualV'; Match = 'visual.?v(?!ision)'; Page = 'https://www.gta5-mods.com/misc/visualv'; Tip = 'Get the file marked Legacy.' }) },
     @{ Name = 'NaturalVision'; Folder = '21-NaturalVision'; Label = 'NaturalVision Evolved: RTX lighting and DLSS, heavier'; NeedsPackage = $true; InOrder = $true; Mods = @(
         @{ Name = 'NaturalVision Evolved'; Match = 'natural.?vision|^nve'; Page = 'https://content.razedmods.com'; Tip = 'Sign in there with Discord. Get NaturalVision EVOLVED, Single Player, for Legacy. Not Enhanced, and not FiveM.'; Minutes = 240 }) })
@@ -304,6 +304,11 @@ function Install-SetPlus($set) {
             if ($f.Extension -eq '.oiv') { Copy-Item -LiteralPath $f.FullName $tmp } else { Expand-Packages $f $tmp }
         }
         $oiv = @(Get-ChildItem -LiteralPath $tmp -Recurse -File -Filter '*.oiv' | Where-Object { $_.Name -notmatch 'uninstall|remove|compatib' -and $_.FullName.Substring($tmp.Length) -notmatch 'enhanced' } | Sort-Object Name)
+        # The download also holds small optional packages. Only the mod itself is wanted.
+        if ($set.Main) {
+            $oiv = @($oiv | Where-Object { $_.Name -match $set.Main } | Select-Object -First 1)
+            if (-not $oiv.Count) { throw "$($last.Name)'s own package was not found in the download. Check that you got the file marked Legacy." }
+        }
         if ($set.InOrder) {
             # Numbered parts that all have to go in, first to last
             $n = @{ ONE = 1; TWO = 2; THREE = 3; FOUR = 4; FIVE = 5 }
