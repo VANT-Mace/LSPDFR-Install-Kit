@@ -46,6 +46,8 @@ EXTRAS (ADD ONE AT A TIME, PLAY A SHIFT AFTER EACH)
                       to add it, or an installed one to remove it.
   Graphics mod        VisualV, or NaturalVision Evolved with RTX lighting and
                       DLSS. One at a time. Both go in through OpenIV.
+  Brighter police     Three levels, for ELS and normal police lights. Goes in
+  lights              through OpenIV. Click it again to change or undo it.
   Traffic cars        Los Angeles Traffic or Traffic Variety: more kinds of
                       cars on the road. One at a time, through OpenIV. Also
                       adds Add-On Vehicle Spawner (F5 in the game), because

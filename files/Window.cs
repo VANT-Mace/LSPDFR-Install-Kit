@@ -8,7 +8,7 @@ using System.Text;
 using System.Windows.Forms;
 
 [assembly: System.Reflection.AssemblyTitle("LSPDFR Setup Kit")]
-[assembly: System.Reflection.AssemblyVersion("0.4.0.0")]
+[assembly: System.Reflection.AssemblyVersion("0.4.1.0")]
 
 namespace LspdfrKit
 {
@@ -60,7 +60,7 @@ namespace LspdfrKit
             Text = "LSPDFR Setup Kit";
             BackColor = Bg; ForeColor = Fg;
             Font = new Font("Segoe UI", 9.5f);
-            ClientSize = new Size(1060, 804); MinimumSize = new Size(1000, 640);
+            ClientSize = new Size(1060, 837); MinimumSize = new Size(1000, 640);
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
             StartPosition = FormStartPosition.CenterScreen;
             Build();
@@ -90,6 +90,7 @@ namespace LspdfrKit
             AddAction(left, "Other vehicles", "3", "", ref y, false);
             AddAction(left, "Realism add-ons", "13", "", ref y, false);
             AddAction(left, "Graphics mod (RTX, DLSS)", "16", "", ref y, false);
+            AddAction(left, "Brighter police lights", "18", "", ref y, false);
             AddAction(left, "Traffic cars (more variety)", "17", "", ref y, false);
             AddAction(left, "Real Traffic AI", "4", "", ref y, false);
             AddAction(left, "AIDispatch", "5", "1", ref y, false);
