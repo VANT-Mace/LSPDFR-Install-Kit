@@ -67,6 +67,20 @@ if ($ok) {
     }
 } else { Add-Text 'GTA V folder not found.' }
 
+if ($ok) {
+    $packs = [IO.Path]::Combine($GamePath, 'mods', 'update', 'x64', 'dlcpacks')
+    if (Test-Path -LiteralPath $packs) {
+        Add-Title 'How the added police cars drive'
+        foreach ($d in Get-ChildItem -LiteralPath $packs -Directory | Where-Object { $_.Name -notmatch '^(mp|patchday\d|patch\d|patch2day|spupgrade)|eup|forest' -and (Test-Path -LiteralPath (Join-Path $_.FullName 'dlc.rpf')) }) {
+            Add-Text "$($d.Name):"
+            try {
+                $cars = @(& (Join-Path $PSScriptRoot 'Install-LSPDFR.ps1') -CarHandling (Join-Path $d.FullName 'dlc.rpf'))
+                if ($cars.Count) { foreach ($c in $cars) { Add-Text "  $(Format-Handling $c)" } } else { Add-Text '  could not be read' }
+            } catch { Add-Text "  could not be read: $($_.Exception.Message)" }
+        }
+    }
+}
+
 Add-Title 'Recent game crashes recorded by Windows'
 try {
     $ev = @(Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'Application Error'; StartTime = (Get-Date).AddDays(-7) } -ErrorAction Stop |

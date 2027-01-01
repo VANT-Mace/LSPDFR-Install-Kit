@@ -1,6 +1,6 @@
 # Pulls what can be pulled directly (GitHub), opens the official page for the rest,
 # picks up each file when your browser finishes, then runs the installer.
-param([ValidateSet('', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19')][string]$Stage = '', [ValidateSet('', '1', '2')][string]$VoiceMod = '', [string]$GamePath, [string]$WatchFolder, [switch]$NoBrowser, [int]$TimeoutMinutes = 20)
+param([ValidateSet('', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20')][string]$Stage = '', [ValidateSet('', '1', '2')][string]$VoiceMod = '', [string]$GamePath, [string]$WatchFolder, [switch]$NoBrowser, [int]$TimeoutMinutes = 20)
 $ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'
 try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch {}
 $lc = 'https://www.lcpdfr.com/downloads/gta5mods'
@@ -58,6 +58,8 @@ $realism = @(
         @{ Name = 'Deadly Weapons'; Match = 'deadly.?weapon'; Page = "$lc/scripts/27453-deadly-weapons/"; Tip = 'If it offers two versions, choose the LSPDFR one, not RPH.' }) },
     @{ Name = 'Ambient events'; Folder = '18-AmbientEvents'; Label = 'Immersive Ambient Events (more going on between calls)'; Mods = @(
         @{ Name = 'Immersive Ambient Events'; Match = 'immersive.?ambient'; Page = "$lc/scripts/44840-immersive-ambient-events/"; Tip = 'Use the normal download, not LML.' }) },
+    @{ Name = 'Gas'; Folder = '27-Gas'; Label = 'Gas (fuel gauge, gas stations, running out)'; Mods = @(
+        @{ Name = "XR's Fuel Enhancement"; Match = '(?<![a-z])xr.{0,6}fuel|fuel.?(plugin|enhance)'; Page = "$lc/scripts/54317-xrs-fuel-enhancement-jerry-cans-update/" }) },
     @{ Name = 'Uniforms'; Folder = '19-Uniforms'; Label = 'EUP uniforms (1.8 GB, installs through OpenIV)'; NeedsPackage = $true; Mods = @(
         @{ Name = 'EUP Menu'; Match = 'eup.?menu'; Page = "$lc/scripts/13245-eup-menu/" },
         @{ Name = 'EUP Law and Order'; Match = 'eup(?!.?menu)|law.{0,5}order'; Page = 'https://www.lcpdfr.com/files/file/8151-emergency-uniforms-pack/'; Tip = 'Choose the OIV version, not LML. It is 1.8 GB.'; Minutes = 120 }) })
@@ -69,7 +71,7 @@ $graphics = @(
     @{ Name = 'NaturalVision'; Folder = '21-NaturalVision'; Label = 'NaturalVision Evolved: RTX lighting and DLSS, heavier'; NeedsPackage = $true; InOrder = $true; Mods = @(
         @{ Name = 'NaturalVision Evolved'; Match = 'natural.?vision|^nve'; Page = 'https://content.razedmods.com'; Tip = 'Sign in there with Discord. Get NaturalVision EVOLVED, Single Player, for Legacy. Not Enhanced, and not FiveM.'; Minutes = 240 }) })
 # Sets the time of day. Version 2.4.2 added support for game build 3889.
-$menyoo = @{ Name = 'Menyoo'; Folder = '23-Menyoo'; Mods = @($shv,
+$menyoo = @{ Name = 'Trainer'; Folder = '23-Menyoo'; Mods = @($shv,
     @{ Name = 'Menyoo'; Match = 'menyoo'; Repo = 'itsjustcurtis/MenyooSP'; Page = 'https://github.com/itsjustcurtis/MenyooSP/releases/latest'; Tip = 'Get MenyooSP.zip.' }) }
 # How bright police lights are, by day and by night. The middle one is what Improved Emergency Lights by Cj24 suggests for VisualV.
 $lightLevels = @(@{ Name = 'Medium'; Day = 1000; Night = 500 }, @{ Name = 'Bright'; Day = 1400; Night = 700 }, @{ Name = 'Very bright'; Day = 1900; Night = 950 })
@@ -85,6 +87,10 @@ $trafficCars = @(
     @{ Name = 'Traffic Variety'; Folder = '23-TrafficVariety'; Label = 'Traffic Variety: the most kinds of cars, also in the countryside'; NeedsPackage = $true
         Files = @{ 'popgroups.ymt' = 'x64\levels\gta5\popgroups.ymt'; 'vehiclemodelsets.meta' = 'common\data\ai\vehiclemodelsets.meta' }; Mods = @($shv, $spawner,
         @{ Name = 'Traffic Variety'; Match = 'traffic.?variety'; Page = 'https://www.gta5-mods.com/misc/popgroups-for-wov-and-gang-of-los-santos-2' }) })
+# Skip: optional extras in the download that would fight with other mods here
+$driving = @{ Name = 'Realistic driving'; Folder = '26-RealisticDriving'; NeedsPackage = $true; NoUninstaller = $true; Skip = 'traffic|optional|(?<![a-z])ai(?![a-z])|(?<![a-z])enb'; Mods = @($shv, $spawner,
+    @{ Name = 'InversePower'; Match = 'inverse.?power'; Page = 'https://www.gta5-mods.com/scripts/inversepower' },
+    @{ Name = 'Drive V'; Match = '(?<![a-z])drive.?v(?![a-z])'; Page = 'https://www.gta5-mods.com/vehicles/drive-v-realistic-driving-car-handling'; Tip = 'Get the newest version, 7.5 or later.' }) }
 # Car packs for the Other vehicles box. To offer another one, add a line here. Each has to be an add-on pack.
 $vehicles = @(
     @{ Name = 'BCSO Mega Pack'; Folder = '24-BCSOMegaPack'; Label = 'BCSO Mega Pack: 22 cars, red, blue and white (1.3 GB)'; Mods = @(
@@ -142,7 +148,7 @@ function Get-FromOldKit($m, $dest) {
 function Import-OldKits {
     if (-not @(Get-OldKits).Count) { return }
     $mine = Join-Path $KitRoot 'Downloads'; $got = 0
-    foreach ($set in @($core, $plugins, $lights, $limits, $carset, $traffic, $minimap, $location, $forest, $menyoo) + $callouts + $realism + $graphics + $trafficCars + $vehicles) {
+    foreach ($set in @($core, $plugins, $lights, $limits, $carset, $traffic, $minimap, $location, $forest, $menyoo, $driving) + $callouts + $realism + $graphics + $trafficCars + $vehicles) {
         $dest = Join-Path $mine $set.Folder
         foreach ($m in $set.Mods) {
             if (Get-ChildItem -LiteralPath $mine -Recurse -File | Where-Object { $exts -contains $_.Extension -and $_.Name -match $m.Match }) { continue }
@@ -316,6 +322,7 @@ function Install-SetPlus($set) {
             if ($f.Extension -eq '.oiv') { Copy-Item -LiteralPath $f.FullName $tmp } else { Expand-Packages $f $tmp }
         }
         $oiv = @(Get-ChildItem -LiteralPath $tmp -Recurse -File -Filter '*.oiv' | Where-Object { $_.Name -notmatch 'uninstall|remove|compatib' -and $_.FullName.Substring($tmp.Length) -notmatch 'enhanced' } | Sort-Object Name)
+        if ($set.Skip) { $x = @($oiv | Where-Object { $_.Name -notmatch $set.Skip }); if ($x.Count) { $oiv = $x } }
         # The download also holds small optional packages. Only the mod itself is wanted.
         if ($set.Main) {
             $oiv = @($oiv | Where-Object { $_.Name -match $set.Main } | Select-Object -First 1)
@@ -363,6 +370,22 @@ function Resolve-Have($sets, $again = 'Install again') {
     return @($sets | Where-Object { $have -notcontains $_ })
 }
 
+# What the buttons call a mod that is known here by its package name
+function Get-PlainName($n) {
+    switch -Regex ($n) {
+        '^Car pack (.+)$' { return "$($Matches[1]) (Other vehicles)" }
+        '^Kit - Police lights' { return 'Brighter police lights (Back to normal)' }
+        '^Kit - Remove car pack' { return 'a car pack you took out (only Undo everything can go back past that)' }
+        '^Kit - (.+)$' { return "$($Matches[1]) (Traffic cars)" }
+        'visual.?v|earth.?s?.?atmos' { return 'VisualV (Graphics mod)' }
+        'natural.?vision' { return 'NaturalVision (Graphics mod)' }
+        '(?<![a-z])drive.?v(?![a-z])' { return 'Realistic driving' }
+        'forest' { return 'Forest map' }
+        'street|postal|priest' { return 'Minimap with street names' }
+        'eup|uniform|law.{0,5}order' { return 'EUP uniforms (Realism add-ons)' }
+    }
+    return $n
+}
 function Remove-Set($set) {
     Say "`n=== Removing: $($set.Name) ===" Cyan
     $own = @(Get-OwnMods $set); $match = ($own | ForEach-Object { "($($_.Match))" }) -join '|'; $left = $false
@@ -373,12 +396,13 @@ function Remove-Set($set) {
             foreach ($f in Get-ChildItem -LiteralPath $downloads -Recurse -File | Where-Object { -not $set.Files -and $exts -contains $_.Extension -and $_.Name -match $own[-1].Match }) { if ($f.Extension -eq '.oiv') { Copy-Item -LiteralPath $f.FullName $tmp } else { Expand-Packages $f $tmp } }
             $all = @(Get-ChildItem -LiteralPath $tmp -Recurse -File -Filter '*.oiv' | Where-Object { $_.FullName.Substring($tmp.Length) -notmatch 'enhanced' })
             $out = @($all | Where-Object { $_.Name -match 'uninstall|remover' }); $in = @($all | Where-Object { $_.Name -notmatch 'uninstall|remove|compatib' })
+            if ($set.NoUninstaller) { $out = @() }
             $rels = @(); foreach ($o in $in) { try { $rels += (@((Read-Oiv $o.FullName).Rels) -join '|') } catch {} }
             # The kit made this package, so its name is known. The second name keeps it from matching older installs that have no name.
             if ($set.Files) { $in = @(@{ Name = (Get-PackageName $set) }); $rels = @('mods/update/update.rpf|made by the kit') }
             if (-not (Ask-YesNo "This puts back the game files from before $($set.Name). Anything you changed in them yourself with OpenIV since then goes too. Go on?")) { Say 'Left as it was.'; return }
             $code = 4
-            if ($in.Count) { $global:LASTEXITCODE = 0; & $installer @pass -Packages @($in | ForEach-Object { $_.Name }) -PackageRels $rels; $code = $LASTEXITCODE }
+            if ($in.Count) { $global:LASTEXITCODE = 0; $global:KitNewer = @(); $global:KitUndone = 0; & $installer @pass -Packages @($in | ForEach-Object { $_.Name }) -PackageRels $rels -Quiet; $code = $LASTEXITCODE }
             if ($code -eq 1) { throw 'That step did not finish. Fix the message above, then run this again.' }
             if ($code -ne 0) {
                 # Its own uninstaller leaves newer mods alone. Only the parts that are there need it.
@@ -388,8 +412,13 @@ function Remove-Set($set) {
             }
         } finally { Remove-TempFolder $tmp }
         if ($left) {
-            $after = @(@($minimap, $forest) + @($realism | Where-Object { $_.NeedsPackage }) + $graphics + $trafficCars | Where-Object { $_.Name -ne $set.Name -and (Test-Have $_) } | ForEach-Object { $_.Name }) + @('Brighter police lights' | Where-Object { Test-Done $_ }) -join ' or '
-            if ($code -eq 3) { Say "$($set.Name) was not removed. Another mod changed the same game files after it$(if ($after) { ", probably $after" }). Remove that one first, then this one. You can add it again afterward." Yellow }
+            if ($code -eq 3) {
+                $after = @($global:KitNewer | ForEach-Object { Get-PlainName $_ } | Select-Object -Unique)
+                if ($global:KitUndone) { Say "The newest copy of $($set.Name) is out, but an older copy is still there." Yellow } else { Say "$($set.Name) was not removed yet." Yellow }
+                Say "These changed the same game files after it, so take them out first, in this order:" Yellow
+                for ($i = 0; $i -lt $after.Count; $i++) { Say "  $($i + 1). $($after[$i])" Yellow }
+                Say "Then remove $($set.Name) again. You can add the others back afterward." Yellow
+            }
             else { Say "There is no record of how $($set.Name) went in, so its game files were left alone. Undo everything can still take it out." Yellow }
             return
         }
@@ -434,10 +463,20 @@ function Read-Oiv($path) {
     return @{ Xml = $d; Rels = $rels }
 }
 
+# Backups and mod copies of game files are big. Running out halfway would leave broken files.
+function Assert-Space($rels) {
+    $need = 0
+    foreach ($r in $rels) {
+        $f = Join-Path $pass.GamePath $r; if (-not (Test-Path -LiteralPath $f)) { $f = Join-Path $pass.GamePath ($r -replace '^mods[\\/]', '') }
+        if (Test-Path -LiteralPath $f) { $need += (Get-Item -LiteralPath $f).Length }
+    }
+    try { $free = (New-Object IO.DriveInfo ([IO.Path]::GetPathRoot($pass.GamePath))).AvailableFreeSpace } catch { return }
+    if ($free -lt $need + 2GB) { throw ("This needs about {0:N0} GB free on the game's drive, and it has {1:N0} GB. Make room, then run this again. Nothing was changed." -f [math]::Ceiling(($need + 2GB) / 1GB), [math]::Floor($free / 1GB)) }
+}
 function Install-Oiv($path, $track = $true) {
     Wait-OpenIV
     $info = Read-Oiv $path; $d = $info.Xml; $rels = @($info.Rels)
-    if ($track) { Invoke-Installer @{ Track = $rels; TrackName = (Split-Path $path -Leaf) } }
+    if ($track) { Assert-Space $rels; Invoke-Installer @{ Track = $rels; TrackName = (Split-Path $path -Leaf) } }
     $keep = Join-Path $KitRoot (Split-Path $path -Leaf); Copy-Item -LiteralPath $path $keep -Force
     $before = Get-FileStamps $rels
     Say "`nOpenIV will open an installer. Click Install, and choose the MODS FOLDER." Yellow
@@ -657,7 +696,7 @@ function Get-Problems {
     $packs = @(Get-AddedPacks)
     if (($packs.Count -or (Test-Eup)) -and -not ((Test-Game 'HeapAdjuster.asi') -and (Test-Game 'PackfileLimitAdjuster.asi'))) { $p += @{ Text = 'Add-on packs are installed without the memory limit files (out of game memory crash)'; Fix = 'limits' } }
     if ($packs.Count -and -not (Test-Game 'OpenIV.asi')) { $p += @{ Text = 'The mods folder needs OpenIV.asi: in OpenIV, Tools > ASI Manager'; Fix = '' } }
-    if (@($trafficCars | Where-Object { Test-Done $_.Name }).Count -and -not (Test-Game 'AddonSpawner.asi')) { $p += @{ Text = 'Add-On Vehicle Spawner is missing, so online cars vanish from traffic'; Fix = 'spawner' } }
+    if (@(@($trafficCars) + $driving | Where-Object { Test-Done $_.Name }).Count -and -not (Test-Game 'AddonSpawner.asi')) { $p += @{ Text = 'Add-On Vehicle Spawner is missing, so online cars vanish from traffic'; Fix = 'spawner' } }
     $scripts = Join-Path $pass.GamePath 'scripts'
     if ((Test-Path -LiteralPath $scripts) -and -not ((Test-Game 'ScriptHookVDotNet.asi') -or (Test-Game 'ScriptHookVDotNet-Loader.asi')) -and @(Get-ChildItem -LiteralPath $scripts -File -Filter '*.dll' | Where-Object { $_.Name -notlike 'LemonUI*' }).Count) { $p += @{ Text = 'Scripts are installed without ScriptHookVDotNet'; Fix = 'shvdn' } }
     if ((Test-Game "$lp/MCCallouts.dll") -and -not (Test-Game 'NAudio.dll')) { $p += @{ Text = 'MCCallouts is missing NAudio.dll. Copy it from the MCCallouts download into the GTA V folder'; Fix = '' } }
@@ -753,9 +792,10 @@ $modFile = @{ 'LSPD First Response' = 'plugins/LSPD First Response.dll'; 'MDT Pr
     'ScriptHookVDotNet' = 'ScriptHookVDotNet3.dll'; 'SimpleHUD' = 'SimpleHUD.asi'; 'ELS' = 'ELS.asi'; 'AIDispatch' = 'plugins/LSPDFR/AIDispatch.dll'
     'Riskier Traffic Stops' = 'plugins/LSPDFR/RiskierTrafficStops.dll'; 'Spotlight' = 'plugins/Spotlight.dll'; 'SmartSirenCutout' = 'plugins/LSPDFR/SmartSirenCutout.dll'
     'Deadly Weapons' = 'plugins/LSPDFR/DeadlyWeapons.dll'; 'Immersive Ambient Events' = 'plugins/LSPDFR/ImmersiveAmbientEvents.dll'; 'EUP Menu' = 'plugins/EUPMenu.dll'
-    'ScriptHookV' = 'ScriptHookV.dll'; 'HeapAdjuster' = 'HeapAdjuster.asi'; 'Packfile Limit Adjuster' = 'PackfileLimitAdjuster.asi'; 'Add-On Vehicle Spawner' = 'AddonSpawner.asi'; 'Menyoo' = 'Menyoo.asi' }
+    'ScriptHookV' = 'ScriptHookV.dll'; 'HeapAdjuster' = 'HeapAdjuster.asi'; 'Packfile Limit Adjuster' = 'PackfileLimitAdjuster.asi'; 'Add-On Vehicle Spawner' = 'AddonSpawner.asi'; 'Menyoo' = 'Menyoo.asi'
+    'InversePower' = 'InversePower.asi'; "XR's Fuel Enhancement" = 'plugins/LSPDFR/FuelPlugin.dll' }
 # These go in through OpenIV or need care, so the kit only tells you about them
-$byHand = @($vehicles | ForEach-Object { $_.Name }) + 'ELS', 'BCSO car pack', 'EUP Law and Order', 'Street name and postal map', 'Forests of San Andreas', 'BlueLine Realism'
+$byHand = @($vehicles | ForEach-Object { $_.Name }) + 'Drive V', 'ELS', 'BCSO car pack', 'EUP Law and Order', 'Street name and postal map', 'Forests of San Andreas', 'BlueLine Realism'
 $versionFile = Join-Path $KitRoot 'versions.txt'
 
 function Get-Numbers($t) {
@@ -794,7 +834,7 @@ function Get-LatestVersion($m) {
 
 function Get-InstalledMods {
     $seen = @{}
-    foreach ($set in @($core, $plugins, $lights, $limits, $carset, $traffic, $minimap, $location, $forest, $menyoo) + $callouts + $voice + $realism + $graphics + $trafficCars + $vehicles) {
+    foreach ($set in @($core, $plugins, $lights, $limits, $carset, $traffic, $minimap, $location, $forest, $menyoo, $driving) + $callouts + $voice + $realism + $graphics + $trafficCars + $vehicles) {
         foreach ($m in $set.Mods) {
             if ($seen[$m.Name] -or $m.Tag) { continue }   # a fixed version is chosen on purpose
             $on = if ($modFile[$m.Name]) { Test-Game $modFile[$m.Name] } else { Test-Done $set.Name }
@@ -1031,7 +1071,40 @@ function Add-TimeMenu {
     $key = if ($t -match '(?m)^\s*open_key\s*=\s*(\d+)' -and [int]$Matches[1] -ge 112 -and [int]$Matches[1] -le 123) { "F$([int]$Matches[1] - 111)" } else { 'its key' }
     Say "`nIn the game, press $key, then pick Time Options. Night (23:00) jumps to night, and Hour moves one hour at a time." Yellow
     Say 'Turn on Pause Clock Time there to keep it that way. You can change the key with Edit controls.' Yellow
-    Say 'Menyoo is a full trainer, so its other menus have cheats. Story mode only.' Yellow
+    Say 'Its other menus have cheats. Story mode only.' Yellow
+}
+
+# Reads how the cars in your packs drive. Cars with their own numbers do not follow Drive V.
+function Show-CarHandling {
+    $packs = @(Get-AddedPacks); if (-not $packs.Count) { Say 'You have no added police cars.' Yellow; return }
+    Say "`nReading how your police cars drive..." Cyan; $own = 0; $bad = 0; $all = 0
+    foreach ($k in $packs) {
+        $cars = @(& $installer -CarHandling $k.File)
+        if (-not $cars.Count) { if (@(& $installer -CarNames $k.File).Count) { Say "$($k.Name): its handling could not be read" Yellow }; continue }
+        Say "`n$($k.Name)" Cyan
+        foreach ($c in $cars) { $all++; if ($c.Own) { $own++ }; if ($c.Notes.Count) { $bad++ }; Say "  $(Format-Handling $c)" $(if ($c.Notes.Count) { 'Yellow' } else { 'Gray' }) }
+    }
+    if (-not $all) { return }
+    Say "`n$own of $all cars have their own handling$(if ($bad) { ". Cars with a number that looks wrong: $bad" } else { '. None of the numbers look broken' })." $(if ($bad) { 'Yellow' } else { 'Green' })
+    if ($own) { Say 'Those keep their own feel with Drive V. The rest follow it.' }
+    Say 'These numbers also go in the log file.'
+}
+
+function Set-Driving {
+    $i = Ask-Choice 'Realistic driving' @((Get-Label @{ Label = 'Add Drive V: realistic weight, grip, power and crash damage'; Name = $driving.Name; Mods = @($driving.Mods[-1]) }), 'Check how my police cars drive', 'Cancel')
+    if ($i -eq 1) { Show-CarHandling; return }
+    if ($i -ne 0) { return }
+    if (-not @(Resolve-Have @($driving)).Count) {
+        if ((Test-Game 'AddonSpawner.asi') -and -not @(@($trafficCars) + $driving | Where-Object { Test-Have $_ }).Count) { Remove-Set $helper }
+        return
+    }
+    if (-not (Test-Done $limits.Name)) { Get-Set $limits; Install-Set $limits @{ KeepIni = $true } }
+    Get-Set $driving
+    Say "`nIf it asks which package, pick the main Drive V one, not traffic or AI." Yellow
+    Install-SetPlus $driving
+    Say "`nBrakes and grip are weaker, like a real car, so slow down earlier." Yellow
+    if (Test-Done 'Traffic Variety') { Say 'Drive V and Traffic Variety share a file, so some of the traffic cars may change.' Yellow }
+    Show-CarHandling
 }
 
 # The brightness VisualV itself uses, read from its download
@@ -1125,16 +1198,17 @@ try {
         Say '  10 Undo everything'
         Say '  11 Make a log file for troubleshooting'
         Say '  12 Check and repair'
-        Say "  13 Add realism add-ons: stops, spotlight, weapons, events, uniforms"
+        Say "  13 Add realism add-ons: stops, spotlight, weapons, events, gas, uniforms"
         Say "  14 Check for mod updates"
         Say '  15 Update this kit'
         Say '  16 Add a graphics mod'
         Say "  17 Add more kinds of cars to traffic"
         Say "  18 Brighter police lights"
-        Say "  19 Change the time of day`n"
-        $Stage = (Read-Host 'Pick 1-19').Trim()
+        Say "  19 Trainer (time of day)"
+        Say "  20 Realistic driving`n"
+        $Stage = (Read-Host 'Pick 1-20').Trim()
     }
-    if (@(1..19 | ForEach-Object { "$_" }) -notcontains $Stage) { throw 'Pick a number from 1 to 19.' }
+    if (@(1..20 | ForEach-Object { "$_" }) -notcontains $Stage) { throw 'Pick a number from 1 to 20.' }
     if ($Stage -eq '15') { Update-Kit; return }
     if (-not $GamePath) { $GamePath = & $installer -FindOnly }
     if ($Stage -eq '11') { & (Join-Path $PSScriptRoot 'Report.ps1') -GamePath $GamePath; return }
@@ -1207,6 +1281,7 @@ try {
         if ($left.Count) { Say "`nStill needs attention. Click Check and repair:" Yellow; $left | ForEach-Object { Say "  - $($_.Text)" Yellow } }
         Say "`nSpotlight, EUP Menu and Damage Tracker only run if RAGE loads all plugins on startup: hold Shift while starting Play LSPDFR, then the Plugins tab." Yellow
         if ($sets | Where-Object { $_.Name -eq 'Spotlight' }) { Say 'Spotlight moves with Numpad 2, 4, 6 and 8, and Callout Interface also uses Numpad 6. Run the Key setup wizard in Edit controls to sort that out.' Yellow }
+        if ($sets | Where-Object { $_.Name -eq 'Gas' }) { Say 'Gas: fill up a patrol car early in your first shift, to see how it works and if it charges you.' Yellow }
         if ($eup.Count) { Say 'EUP uniforms need a multiplayer character. Press F11 in the game to make one.' Yellow }
         return
     }
@@ -1236,6 +1311,7 @@ try {
         }
         return
     }
+    if ($Stage -eq '20') { Assert-Base; Set-Driving; return }
     if ($Stage -eq '19') { Assert-Base; Remove-Retired; Add-TimeMenu; return }
     if ($Stage -eq '18') { Assert-Base; Set-PoliceLights; return }
     if ($Stage -eq '17') {
@@ -1244,7 +1320,7 @@ try {
         if ($i -ge $trafficCars.Count) { return }
         $g = $trafficCars[$i]
         if (-not @(Resolve-Have @($g)).Count) {
-            if ((Test-Game 'AddonSpawner.asi') -and -not @($trafficCars | Where-Object { Test-Have $_ }).Count) { Remove-Set $helper }
+            if ((Test-Game 'AddonSpawner.asi') -and -not @(@($trafficCars) + $driving | Where-Object { Test-Have $_ }).Count) { Remove-Set $helper }
             return
         }
         foreach ($o in $trafficCars | Where-Object { $_.Name -ne $g.Name -and (Test-Have $_) }) {

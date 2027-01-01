@@ -1,6 +1,6 @@
 # Installs mod archives YOU downloaded into GTA V Legacy. Downloads nothing itself.
 # Replaced files are backed up, and Undo.bat reverses the most recent install.
-param([string]$GamePath, [string]$Source, [switch]$Undo, [switch]$UndoAll, [switch]$Yes, [switch]$Cars, [string[]]$Garage, [switch]$FindOnly, [switch]$KeepIni, [string]$Disable, [string[]]$Track, [string]$TrackName, [switch]$RemoveFiles, [string[]]$Also, [string[]]$Packages, [string[]]$PackageRels, [string]$Only, [string]$OnlyRel, [switch]$LightsOnly, [switch]$ResetGarage, [switch]$RemovePack, [switch]$Quiet, [switch]$Check, [string]$CarNames)
+param([string]$GamePath, [string]$Source, [switch]$Undo, [switch]$UndoAll, [switch]$Yes, [switch]$Cars, [string[]]$Garage, [switch]$FindOnly, [switch]$KeepIni, [string]$Disable, [string[]]$Track, [string]$TrackName, [switch]$RemoveFiles, [string[]]$Also, [string[]]$Packages, [string[]]$PackageRels, [string]$Only, [string]$OnlyRel, [switch]$LightsOnly, [switch]$ResetGarage, [switch]$RemovePack, [switch]$Quiet, [switch]$Check, [string]$CarNames, [string]$CarHandling)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'Common.ps1')
 if (-not $Source) { $Source = Join-Path $KitRoot 'Downloads' }
@@ -156,6 +156,8 @@ function Get-Plan($dir, $archive = '') {
         }
         return
     }
+    $inv = @($files | Where-Object { $_.Name -match '^InversePower\.(asi|ini)$' })
+    if (@($inv | Where-Object { $_.Extension -eq '.asi' }).Count -eq 1) { foreach ($f in $inv | Group-Object Name | ForEach-Object { $_.Group[0] }) { [pscustomobject]@{ From = $f.FullName; Rel = $f.Name } }; return }
     $hud = @($files | Where-Object { $_.Name -eq 'SimpleHUD.asi' })
     if ($hud.Count -eq 1) {
         $base = $hud[0].Directory.FullName
@@ -182,6 +184,16 @@ function Get-Plan($dir, $archive = '') {
         }
         return
     }
+    # The gas mod without a plugins folder. Its shared libraries go beside the game.
+    $gas = @($files | Where-Object { $_.Name -match '^(XR.{0,3})?Fuel\w*\.dll$' })
+    if ($gas.Count -eq 1) {
+        $into = Get-PluginFolder $gas[0].FullName; $base = $gas[0].Directory.FullName
+        foreach ($f in $files | Where-Object { '.txt', '.md', '.pdf', '.url', '.html', '.png', '.jpg' -notcontains $_.Extension }) {
+            if ('LemonUI.RagePluginHook.dll', 'RAGENativeUI.dll' -contains $f.Name) { [pscustomobject]@{ From = $f.FullName; Rel = $f.Name } }
+            elseif ($f.Name -notmatch '^(LemonUI|RagePluginHook|LSPD First Response)' -and $f.FullName.StartsWith($base)) { [pscustomobject]@{ From = $f.FullName; Rel = [IO.Path]::Combine($into, $f.FullName.Substring($base.Length).TrimStart('\', '/')) } }
+        }
+        return
+    }
     # Plugins shipped as loose files, without a plugins folder
     $main = @($files | Where-Object { $_.Name -match '^(AIDispatch|TACSIMS Casual Callouts|SuperCallouts|MCCallouts|CalloutInterface|RiskierTrafficStops|ImmersiveAmbientEvents|Smart ?Siren ?Cutout|Spotlight|EUPMenu)\.dll$' })
     if ($main.Count -eq 1) {
@@ -202,23 +214,17 @@ function Get-Plan($dir, $archive = '') {
 
 # The real car names, read from the file list inside the pack. Nothing is changed.
 # Returns nothing if the pack is encrypted.
-function Get-CarNames($rpf) {
+function Initialize-Rpf {
     if (-not ('LspdfrKit.RpfNames' -as [type])) {
         Add-Type -TypeDefinition @'
-using System; using System.Collections.Generic; using System.IO; using System.Text;
+using System; using System.Collections.Generic; using System.IO; using System.IO.Compression; using System.Text; using System.Text.RegularExpressions;
 namespace LspdfrKit {
     public static class RpfNames {
         public static string[] Read(string path) {
             List<string> names = new List<string>();
-            using (FileStream f = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 1 << 20)) {
-                byte[] buf = new byte[8 << 20]; long pos = 0; int got; List<long> heads = new List<long>();
-                while ((got = Fill(f, buf)) > 0) {
-                    // Packs inside packs always start on a 512 byte step
-                    for (int i = 0; i + 16 <= got; i += 512) if (buf[i] == 0x37 && buf[i + 1] == 0x46 && buf[i + 2] == 0x50 && buf[i + 3] == 0x52) heads.Add(pos + i);
-                    pos += got;
-                }
+            using (FileStream f = Open(path)) {
                 byte[] h = new byte[16];
-                foreach (long at in heads) {
+                foreach (long at in Heads(f)) {
                     f.Position = at; if (Fill(f, h) < 16) continue;
                     long count = BitConverter.ToUInt32(h, 4), len = BitConverter.ToUInt32(h, 8); uint enc = BitConverter.ToUInt32(h, 12);
                     if ((enc != 0x4E45504F && enc != 0) || count > 200000 || len > 8000000) continue;
@@ -228,15 +234,83 @@ namespace LspdfrKit {
             }
             return names.ToArray();
         }
+        static FileStream Open(string path) { return new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 1 << 20); }
+        static List<long> Heads(FileStream f) {
+            byte[] buf = new byte[8 << 20]; long pos = 0; int got; List<long> heads = new List<long>();
+            while ((got = Fill(f, buf)) > 0) {
+                // Packs inside packs always start on a 512 byte step
+                for (int i = 0; i + 16 <= got; i += 512) if (buf[i] == 0x37 && buf[i + 1] == 0x46 && buf[i + 2] == 0x50 && buf[i + 3] == 0x52) heads.Add(pos + i);
+                pos += got;
+            }
+            return heads;
+        }
+        // The text of the small .meta files with these names: name, then text, one after the other
+        public static string[] Metas(string path, string pattern) {
+            List<string> found = new List<string>(); Regex want = new Regex(pattern, RegexOptions.IgnoreCase);
+            using (FileStream f = Open(path)) {
+                byte[] h = new byte[16];
+                foreach (long at in Heads(f)) {
+                    f.Position = at; if (Fill(f, h) < 16) continue;
+                    long count = BitConverter.ToUInt32(h, 4), len = BitConverter.ToUInt32(h, 8); uint enc = BitConverter.ToUInt32(h, 12);
+                    if ((enc != 0x4E45504F && enc != 0) || count > 200000 || len > 8000000) continue;
+                    byte[] e = new byte[count * 16], n = new byte[len]; if (Fill(f, e) < e.Length || Fill(f, n) < len) continue;
+                    for (int i = 0; i < count; i++) {
+                        ulong a = BitConverter.ToUInt64(e, i * 16); uint size = BitConverter.ToUInt32(e, i * 16 + 8), locked = BitConverter.ToUInt32(e, i * 16 + 12);
+                        // Folders and models have this bit pattern, plain files do not
+                        if ((uint)(a >> 32) == 0x7FFFFF00 || (a >> 63) != 0 || locked != 0 || size > (16 << 20)) continue;
+                        int s = (int)(a & 0xFFFF), z = s; while (z < n.Length && n[z] != 0) z++;
+                        if (s >= n.Length) continue;
+                        string name = Encoding.ASCII.GetString(n, s, z - s); if (!want.IsMatch(name)) continue;
+                        int packed = (int)((a >> 16) & 0xFFFFFF); byte[] raw = new byte[packed == 0 ? size : packed];
+                        try {
+                            f.Position = at + (long)((a >> 40) & 0xFFFFFF) * 512; if (Fill(f, raw) < raw.Length) continue;
+                            if (packed != 0) using (DeflateStream d = new DeflateStream(new MemoryStream(raw), CompressionMode.Decompress)) using (MemoryStream o = new MemoryStream()) { d.CopyTo(o); raw = o.ToArray(); }
+                            found.Add(name); found.Add(Encoding.UTF8.GetString(raw).TrimStart('\uFEFF'));
+                        } catch (InvalidDataException) { }
+                    }
+                }
+            }
+            return found.ToArray();
+        }
         static int Fill(Stream s, byte[] b) { int t = 0, r; while (t < b.Length && (r = s.Read(b, t, b.Length - t)) > 0) t += r; return t; }
     }
 }
 '@
     }
+}
+function Get-CarNames($rpf) {
+    Initialize-Rpf
     $all = @([LspdfrKit.RpfNames]::Read($rpf))
     $tex = @{}; foreach ($n in $all) { if ($n -match '^(.+?)(\+hi)?\.ytd$') { $tex[$Matches[1]] = 1 } }
     # A car has a model and its own textures. Tuning parts only have a model.
     return @($all | Where-Object { $_ -match '\.yft$' -and $_ -notmatch '_hi\.yft$' } | ForEach-Object { $_ -replace '\.yft$', '' } | Where-Object { $tex.ContainsKey($_) } | Sort-Object -Unique)
+}
+
+# How each car in a pack drives, read from the pack. Nothing is changed.
+function Get-CarHandling($rpf) {
+    Initialize-Rpf
+    $raw = @([LspdfrKit.RpfNames]::Metas($rpf, '^(vehicles|handling).*\.meta$')); $cars = @(); $own = @{}
+    for ($i = 0; $i + 1 -lt $raw.Count; $i += 2) {
+        try { $d = New-Object Xml.XmlDocument; $d.LoadXml($raw[$i + 1]) } catch { Write-Log "Could not read $($raw[$i]) in $rpf"; continue }
+        foreach ($n in $d.SelectNodes('//Item[modelName and handlingId]')) { $cars += , @($n.SelectSingleNode('modelName').InnerText.Trim(), $n.SelectSingleNode('handlingId').InnerText.Trim()) }
+        foreach ($n in $d.SelectNodes('//Item[handlingName]')) { $own[$n.SelectSingleNode('handlingName').InnerText.Trim()] = $n }
+    }
+    foreach ($c in $cars) {
+        $n = $own[$c[1]]
+        if (-not $n) { [pscustomobject]@{ Car = $c[0]; Handling = $c[1]; Own = $false; Notes = @() }; continue }
+        $v = { param($k, $at = 'value') $x = $n.SelectSingleNode($k); $r = 0.0; if ($x) { [void][double]::TryParse($x.GetAttribute($at), [Globalization.NumberStyles]::Float, [Globalization.CultureInfo]::InvariantCulture, [ref]$r) }; [math]::Round($r, 3) }
+        $o = [pscustomobject]@{ Car = $c[0]; Handling = $c[1]; Own = $true; Mass = (& $v 'fMass'); Front = (& $v 'fDriveBiasFront'); Power = (& $v 'fInitialDriveForce'); Top = (& $v 'fInitialDriveMaxFlatVel'); Drag = (& $v 'fInitialDragCoeff'); Brake = (& $v 'fBrakeForce')
+            GripMax = (& $v 'fTractionCurveMax'); GripMin = (& $v 'fTractionCurveMin'); Suspension = (& $v 'fSuspensionForce'); Height = (& $v 'vecCentreOfMassOffset' 'z'); Notes = @() }
+        # Wide limits: only what no police car should have
+        if ($o.Mass -lt 1300 -or $o.Mass -gt 4500) { $o.Notes += 'weight' }
+        if ($o.Top -gt 215) { $o.Notes += 'top speed very high' } elseif ($o.Top -lt 110) { $o.Notes += 'top speed low' }
+        if ($o.Power -gt 0.42) { $o.Notes += 'takes off like a supercar' } elseif ($o.Power -lt 0.12) { $o.Notes += 'weak engine' }
+        if ($o.Brake -gt 1.5) { $o.Notes += 'brakes too strong' } elseif ($o.Brake -lt 0.2) { $o.Notes += 'weak brakes' }
+        if ($o.GripMin -gt $o.GripMax) { $o.Notes += 'grip numbers are swapped' } elseif ($o.GripMax -gt 3) { $o.Notes += 'sticks like on rails' } elseif ($o.GripMax -lt 1.1) { $o.Notes += 'very little grip' }
+        if ([math]::Abs($o.Height) -gt 0.35) { $o.Notes += 'weight sits too high or low' }
+        if ($o.Suspension -lt 0.8) { $o.Notes += 'suspension too soft' }
+        $o
+    }
 }
 
 # Add-on car packs: <pack>/dlc.rpf goes into the mods folder, ELS lighting files into ELS/pack_default.
@@ -298,6 +372,7 @@ function Backup-File($game, $bk, $rel) {
 
 if ($FindOnly) { return (Find-Game) }
 if ($CarNames) { return @(Get-CarNames $CarNames) }
+if ($CarHandling) { return @(Get-CarHandling $CarHandling) }
 
 try {
     if (-not $GamePath) { $GamePath = Find-Game }
@@ -392,6 +467,7 @@ try {
             $hit = $null; $newer = @()
             $all = @(& $sessions); [array]::Reverse($all)
             foreach ($d in $all) { $x = & $touched $d; if (& $isMine $d $x) { $hit = $d; break }; if (@($x | Where-Object { $want -contains $_ }).Count) { $l = @(& $lines $d 'oiv.txt'); $newer += $(if ($l.Count) { $l[0] -replace '\.oiv$', '' } else { "something added $($d.Name -replace '^(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d).*', '$1-$2-$3 at $4:$5')" }) } }
+            $global:KitNewer = $newer; $global:KitUndone = $undone
             if ($Check) { exit $(if (-not $hit) { 4 } elseif ($newer.Count) { 3 } else { 0 }) }
             if (-not $hit) { if ($undone) { Say 'Put the game files back as they were before it.' Green; return }; exit 4 }
             if ($newer.Count -and $Quiet) { exit 3 }
