@@ -43,6 +43,10 @@ EXTRAS (ADD ONE AT A TIME, PLAY A SHIFT AFTER EACH)
                       Tick the ones you want. EUP goes in through OpenIV.
   Graphics mod        VisualV, or NaturalVision Evolved with RTX lighting and
                       DLSS. One at a time. Both go in through OpenIV.
+  Traffic cars        Los Angeles Traffic or Traffic Variety: more kinds of
+                      cars on the road. One at a time, through OpenIV. Also
+                      adds Add-On Vehicle Spawner (F5 in the game), because
+                      online cars vanish in story mode without it.
 
 AI VOICE DISPATCH (OPTIONAL)
   After LSPDFR works, click AIDispatch or BlueLine Realism.
@@ -69,8 +73,8 @@ CHECK AND REPAIR
 
 REMOVING A MOD
   Click the button of a mod you already have and choose Remove. Files it shares
-  with other mods stay. Map, forest, uniform and graphics mods also change game
-  files, so the one you added last has to come out first. LSPDFR itself and the
+  with other mods stay. Map, forest, uniform, graphics and traffic car mods also
+  change game files, so the one you added last has to come out first. LSPDFR itself and the
   car packs come out with Undo everything.
 
 UPDATING YOUR MODS

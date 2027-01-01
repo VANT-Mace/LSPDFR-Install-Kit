@@ -1,6 +1,6 @@
 # Pulls what can be pulled directly (GitHub), opens the official page for the rest,
 # picks up each file when your browser finishes, then runs the installer.
-param([ValidateSet('', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15', '16')][string]$Stage = '', [ValidateSet('', '1', '2')][string]$VoiceMod = '', [string]$GamePath, [string]$WatchFolder, [switch]$NoBrowser, [int]$TimeoutMinutes = 20)
+param([ValidateSet('', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15', '16', '17')][string]$Stage = '', [ValidateSet('', '1', '2')][string]$VoiceMod = '', [string]$GamePath, [string]$WatchFolder, [switch]$NoBrowser, [int]$TimeoutMinutes = 20)
 $ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'
 try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch {}
 $lc = 'https://www.lcpdfr.com/downloads/gta5mods'
@@ -68,6 +68,17 @@ $graphics = @(
         @{ Name = 'VisualV'; Match = 'visual.?v(?!ision)'; Page = 'https://www.gta5-mods.com/misc/visualv'; Tip = 'Get the file marked Legacy.' }) },
     @{ Name = 'NaturalVision'; Folder = '21-NaturalVision'; Label = 'NaturalVision Evolved: RTX lighting and DLSS, heavier'; NeedsPackage = $true; InOrder = $true; Mods = @(
         @{ Name = 'NaturalVision Evolved'; Match = 'natural.?vision|^nve'; Page = 'https://content.razedmods.com'; Tip = 'Sign in there with Discord. Get NaturalVision EVOLVED, Single Player, for Legacy. Not Enhanced, and not FiveM.'; Minutes = 240 }) })
+# Online cars vanish in story mode without this. Version 1.7.1 fixed it for build 3889.
+$spawner = @{ Name = 'Add-On Vehicle Spawner'; Match = 'add.?on.?(vehicle.?)?(spawner|loader)'; Repo = 'ikt32/GTAVAddonLoader'; Page = 'https://www.gta5-mods.com/scripts/add-on-vehicle-spawner' }
+$helper = @{ Name = 'Online car helper'; Folder = '22-TrafficCars'; Mods = @($spawner) }
+# Files: what the kit takes from the download, and where it goes inside update.rpf. Nothing else in it is used.
+$trafficCars = @(
+    @{ Name = 'Los Angeles Traffic'; Folder = '22-TrafficCars'; Label = 'Los Angeles Traffic: realistic mix of cars, times and places'; NeedsPackage = $true
+        Files = @{ 'popgroups.ymt' = 'x64\levels\gta5\popgroups.ymt'; 'popcycle.dat' = 'common\data\levels\gta5\popcycle.dat' }; Mods = @($shv, $spawner,
+        @{ Name = 'Los Angeles Traffic'; Match = '(?<![a-z])la.?traffic|los.?angeles.?traffic'; Page = 'https://www.gta5-mods.com/misc/los-angeles-traffic-v1-0'; Tip = 'Do not use the big Download button. Scroll to All Versions and get EASY BASE CONFIG (56 KB).' }) },
+    @{ Name = 'Traffic Variety'; Folder = '23-TrafficVariety'; Label = 'Traffic Variety: the most kinds of cars, also in the countryside'; NeedsPackage = $true
+        Files = @{ 'popgroups.ymt' = 'x64\levels\gta5\popgroups.ymt'; 'vehiclemodelsets.meta' = 'common\data\ai\vehiclemodelsets.meta' }; Mods = @($shv, $spawner,
+        @{ Name = 'Traffic Variety'; Match = 'traffic.?variety'; Page = 'https://www.gta5-mods.com/misc/popgroups-for-wov-and-gang-of-los-santos-2' }) })
 $voiceFiles = 'grammar.?police|vocal.?dispatch|nexus.?dispatch|dynamic.?dispatch|ai.?dispatch|^blr|blue.?line'
 . (Join-Path $PSScriptRoot 'Common.ps1')
 
@@ -119,7 +130,7 @@ function Get-FromOldKit($m, $dest) {
 function Import-OldKits {
     if (-not @(Get-OldKits).Count) { return }
     $mine = Join-Path $KitRoot 'Downloads'; $got = 0
-    foreach ($set in @($core, $plugins, $lights, $limits, $carset, $traffic, $minimap, $location, $forest) + $callouts + $realism + $graphics) {
+    foreach ($set in @($core, $plugins, $lights, $limits, $carset, $traffic, $minimap, $location, $forest) + $callouts + $realism + $graphics + $trafficCars) {
         $dest = Join-Path $mine $set.Folder
         foreach ($m in $set.Mods) {
             if (Get-ChildItem -LiteralPath $mine -Recurse -File | Where-Object { $exts -contains $_.Extension -and $_.Name -match $m.Match }) { continue }
@@ -248,11 +259,43 @@ function Expand-Packages($file, $dest) {
     if (-not @(Get-ChildItem -LiteralPath $dest -Recurse -File).Count) { throw 'Install 7-Zip (7-zip.org), then run this again.' }
 }
 
+# Makes an OpenIV package from the loose files in a traffic download. The caller removes its folder.
+function Get-PackageName($set) { "Kit - $($set.Name).oiv" }
+function New-TrafficPackage($set, $src) {
+    $m = $set.Mods[-1]; $tmp = New-TempFolder; $dir = New-TempFolder
+    try {
+        $f = Get-ChildItem -LiteralPath $src -File | Where-Object { $_.Name -match $m.Match } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+        if ($f.Extension -eq '.oiv') { $all = @($f) } else { Expand-Packages $f $tmp; $all = @(Get-ChildItem -LiteralPath $tmp -Recurse -File) }
+        # A full version brings its own gameconfig, which can be wrong for this game
+        $bad = @($all | Where-Object { $_.Name -match '^gameconfig|\.oiv$' }).Count
+        $files = @{}
+        if (-not $bad) {
+            foreach ($n in $set.Files.Keys) {
+                $hit = @($all | Where-Object { $_.Name -eq $n -and $_.FullName.Substring($tmp.Length) -notmatch '(?i)[\\/][^\\/]*(backup|original|vanilla|enhanced|fivem)[^\\/]*[\\/]' })
+                if ($hit.Count -ne 1) { $bad = 1; break }
+                $files[$set.Files[$n]] = [IO.File]::ReadAllBytes($hit[0].FullName)
+            }
+        }
+        if ($bad) {
+            Remove-Item -LiteralPath $f.FullName -Force
+            throw "$($f.Name) is not the version this kit can use. Click this again and choose no if it offers that file. $($m.Tip)"
+        }
+        $out = Join-Path $dir (Get-PackageName $set)
+        New-CarPackage @() $null $out $files $set.Name
+        return $out
+    } catch { Remove-TempFolder $dir; throw } finally { Remove-TempFolder $tmp }
+}
+
 # For sets that may also hold an OpenIV package or an add-on pack
 function Install-SetPlus($set) {
     if (Test-Done $set.Name) { Say "`n$($set.Name): already installed" Green; return }
     $src = Join-Path (Join-Path $KitRoot 'Downloads') $set.Folder
     Say "`n=== Installing: $($set.Name) ===" Cyan
+    if ($set.Files) {
+        $oiv = New-TrafficPackage $set $src
+        try { Install-Set @{ Name = "part:$($set.Name)"; Folder = $set.Folder; Mods = @($set.Mods | Select-Object -SkipLast 1) } @{ KeepIni = $true }; Clear-Done "part:$($set.Name)"; Install-Oiv $oiv } finally { Remove-TempFolder (Split-Path $oiv) }
+        Set-Done $set.Name; return
+    }
     if ((Get-Archives $src).Count) { Invoke-Installer @{ Source = $src; Yes = $true; KeepIni = $true } }
     $tmp = New-TempFolder
     try {
@@ -284,8 +327,8 @@ function Install-SetPlus($set) {
 
 # ----- mods you already have -----
 # Files that other mods need too, so removing one mod never takes them out
-$keepMods = 'ScriptHookV', 'ScriptHookVDotNet', 'Callout Interface', 'Damage Tracker Framework', 'Packfile Limit Adjuster', 'HeapAdjuster'
-function Get-OwnMods($set) { @($set.Mods | Where-Object { $keepMods -notcontains $_.Name }) }
+$keepMods = 'ScriptHookV', 'ScriptHookVDotNet', 'Callout Interface', 'Damage Tracker Framework', 'Packfile Limit Adjuster', 'HeapAdjuster', 'Add-On Vehicle Spawner'
+function Get-OwnMods($set) { if ($set.Name -eq $helper.Name) { return @($spawner) }; @($set.Mods | Where-Object { $keepMods -notcontains $_.Name }) }
 function Test-Have($set) {
     if (Test-Done $set.Name) { return $true }
     foreach ($m in Get-OwnMods $set) { if ($modFile[$m.Name] -and (Test-Game $modFile[$m.Name])) { return $true } }
@@ -310,10 +353,12 @@ function Remove-Set($set) {
     if ($set.NeedsPackage) {
         $tmp = New-TempFolder
         try {
-            foreach ($f in Get-ChildItem -LiteralPath $downloads -Recurse -File | Where-Object { $exts -contains $_.Extension -and $_.Name -match $own[-1].Match }) { if ($f.Extension -eq '.oiv') { Copy-Item -LiteralPath $f.FullName $tmp } else { Expand-Packages $f $tmp } }
+            foreach ($f in Get-ChildItem -LiteralPath $downloads -Recurse -File | Where-Object { -not $set.Files -and $exts -contains $_.Extension -and $_.Name -match $own[-1].Match }) { if ($f.Extension -eq '.oiv') { Copy-Item -LiteralPath $f.FullName $tmp } else { Expand-Packages $f $tmp } }
             $all = @(Get-ChildItem -LiteralPath $tmp -Recurse -File -Filter '*.oiv' | Where-Object { $_.FullName.Substring($tmp.Length) -notmatch 'enhanced' })
             $out = @($all | Where-Object { $_.Name -match 'uninstall|remover' }); $in = @($all | Where-Object { $_.Name -notmatch 'uninstall|remove|compatib' })
             $rels = @(); foreach ($o in $in) { try { $rels += (@((Read-Oiv $o.FullName).Rels) -join '|') } catch {} }
+            # The kit made this package, so its name is known. The second name keeps it from matching older installs that have no name.
+            if ($set.Files) { $in = @(@{ Name = (Get-PackageName $set) }); $rels = @('mods/update/update.rpf|made by the kit') }
             if (-not (Ask-YesNo "This puts back the game files from before $($set.Name). Anything you changed in them yourself with OpenIV since then goes too. Go on?")) { Say 'Left as it was.'; return }
             $code = 4
             if ($in.Count) { $global:LASTEXITCODE = 0; & $installer @pass -Packages @($in | ForEach-Object { $_.Name }) -PackageRels $rels; $code = $LASTEXITCODE }
@@ -326,7 +371,7 @@ function Remove-Set($set) {
             }
         } finally { Remove-TempFolder $tmp }
         if ($left) {
-            $after = @(@($minimap, $forest) + @($realism | Where-Object { $_.NeedsPackage }) + $graphics | Where-Object { $_.Name -ne $set.Name -and (Test-Have $_) } | ForEach-Object { $_.Name }) -join ' or '
+            $after = @(@($minimap, $forest) + @($realism | Where-Object { $_.NeedsPackage }) + $graphics + $trafficCars | Where-Object { $_.Name -ne $set.Name -and (Test-Have $_) } | ForEach-Object { $_.Name }) -join ' or '
             if ($code -eq 3) { Say "$($set.Name) was not removed. Another mod changed the same game files after it$(if ($after) { ", probably $after" }). Remove that one first, then this one. You can add it again afterward." Yellow }
             else { Say "There is no record of how $($set.Name) went in, so its game files were left alone. Undo everything can still take it out." Yellow }
             return
@@ -342,6 +387,7 @@ function Remove-Set($set) {
         }
     }
     if ($set.Name -eq 'Traffic AI') { $also += @(Get-ChildItem -LiteralPath (Join-Path $pass.GamePath 'scripts') -File -Filter 'real*traffic*' -ErrorAction SilentlyContinue | ForEach-Object { [IO.Path]::Combine('scripts', $_.Name) }) }
+    if ($set.Name -eq $helper.Name) { $also += @('AddonSpawner.asi') + @(Get-ChildItem -LiteralPath (Join-Path $pass.GamePath 'AddonSpawner') -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName.Substring($pass.GamePath.TrimEnd('\', '/').Length).TrimStart('\', '/') }) }
     Invoke-Installer @{ RemoveFiles = $true; Only = $match; Source = $downloads; Also = $also }
     Clear-Done $set.Name
     if (Test-Path -LiteralPath $versionFile) { [IO.File]::WriteAllLines($versionFile, [string[]]@(Get-Content -LiteralPath $versionFile | Where-Object { ($own | ForEach-Object { $_.Name }) -notcontains ($_ -split "`t")[0] })) }
@@ -486,18 +532,20 @@ function Wait-OpenIV {
 }
 
 # Builds an OpenIV package that registers the cars and adds a gameconfig, so nothing is edited by hand.
-function New-CarPackage($packs, $config, $out) {
+function New-CarPackage($packs, $config, $out, $extra = @{}, $title = 'cars') {
     Add-Type -AssemblyName System.IO.Compression
     $items = ($packs | ForEach-Object { '<add append="Last" xpath="/SMandatoryPacksData/Paths"><Item>dlcpacks:/' + [Security.SecurityElement]::Escape($_) + '/</Item></add>' }) -join "`n        "
     $gc = ''; if ($config) { $gc = '<add source="gameconfig.xml">common\data\gameconfig.xml</add>' }
+    $list = "<xml path=`"common\data\dlclist.xml`">`n        $items`n      </xml>"; $about = 'Registers your add-on police cars.'
+    if ($extra.Count) { $about = 'Changes which cars drive around.'; $list = ($extra.Keys | Sort-Object | ForEach-Object { "<add source=`"$(Split-Path $_ -Leaf)`">$_</add>" }) -join "`n      " }
     $xml = @"
 <?xml version="1.0" encoding="UTF-8"?>
 <package version="2.1" id="{$([guid]::NewGuid().ToString().ToUpper())}" target="Five">
   <metadata>
-    <name>LSPDFR Setup Kit cars</name>
+    <name>LSPDFR Setup Kit $title</name>
     <version><major>1</major><minor>0</minor></version>
     <author><displayName>LSPDFR Setup Kit</displayName></author>
-    <description><![CDATA[Registers your add-on police cars. Choose the mods folder when asked.]]></description>
+    <description><![CDATA[$about Choose the mods folder when asked.]]></description>
   </metadata>
   <colors>
     <headerBackground useBlackTextColor="False">`$FF23366A</headerBackground>
@@ -506,9 +554,7 @@ function New-CarPackage($packs, $config, $out) {
   <content>
     <archive path="update\update.rpf" createIfNotExist="False" type="RPF7">
       $gc
-      <xml path="common\data\dlclist.xml">
-        $items
-      </xml>
+      $list
     </archive>
   </content>
 </package>
@@ -520,6 +566,7 @@ function New-CarPackage($packs, $config, $out) {
     try {
         $files = [ordered]@{ 'assembly.xml' = $enc.GetBytes($xml); 'content/readme.txt' = $enc.GetBytes('LSPDFR Setup Kit') }
         if ($config) { $files['content/gameconfig.xml'] = $config }
+        foreach ($k in $extra.Keys) { $files["content/$(Split-Path $k -Leaf)"] = $extra[$k] }
         foreach ($k in $files.Keys) { $st = $zip.CreateEntry($k).Open(); $st.Write($files[$k], 0, $files[$k].Length); $st.Close() }
     } finally { $zip.Dispose(); $fs.Dispose() }
 }
@@ -571,9 +618,10 @@ function Get-Problems {
     $dw = @(Get-ChildItem -LiteralPath (Join-Path $pass.GamePath 'plugins') -File -Filter 'DeadlyWeapons*.dll' -ErrorAction SilentlyContinue)
     if ($dw.Count -and (Test-Game "$lp/DeadlyWeapons.dll")) { $p += @{ Text = "Deadly Weapons is installed twice. Delete $($dw[0].Name) from the plugins folder and keep the one in plugins\LSPDFR"; Fix = '' } }
     if ((Test-Game 'plugins/EUPMenu.dll') -and -not (Test-Eup)) { $p += @{ Text = 'EUP Menu is installed without the EUP uniforms. Run Realism add-ons and pick EUP uniforms'; Fix = '' } }
-    $packs = Get-AddedPacks
+    $packs = @(Get-AddedPacks)
     if (($packs.Count -or (Test-Eup)) -and -not ((Test-Game 'HeapAdjuster.asi') -and (Test-Game 'PackfileLimitAdjuster.asi'))) { $p += @{ Text = 'Add-on packs are installed without the memory limit files (out of game memory crash)'; Fix = 'limits' } }
     if ($packs.Count -and -not (Test-Game 'OpenIV.asi')) { $p += @{ Text = 'The mods folder needs OpenIV.asi: in OpenIV, Tools > ASI Manager'; Fix = '' } }
+    if (@($trafficCars | Where-Object { Test-Done $_.Name }).Count -and -not (Test-Game 'AddonSpawner.asi')) { $p += @{ Text = 'Add-On Vehicle Spawner is missing, so online cars vanish from traffic'; Fix = 'spawner' } }
     $scripts = Join-Path $pass.GamePath 'scripts'
     if ((Test-Path -LiteralPath $scripts) -and -not ((Test-Game 'ScriptHookVDotNet.asi') -or (Test-Game 'ScriptHookVDotNet-Loader.asi')) -and @(Get-ChildItem -LiteralPath $scripts -File -Filter '*.dll' | Where-Object { $_.Name -notlike 'LemonUI*' }).Count) { $p += @{ Text = 'Scripts are installed without ScriptHookVDotNet'; Fix = 'shvdn' } }
     if ((Test-Game "$lp/MCCallouts.dll") -and -not (Test-Game 'NAudio.dll')) { $p += @{ Text = 'MCCallouts is missing NAudio.dll. Copy it from the MCCallouts download into the GTA V folder'; Fix = '' } }
@@ -603,8 +651,8 @@ function Set-EditorKey {
 
 function Get-AddedPacks {
     $d = [IO.Path]::Combine($pass.GamePath, 'mods', 'update', 'x64', 'dlcpacks')
-    if (-not (Test-Path -LiteralPath $d)) { return , @() }
-    return , @(Get-ChildItem -LiteralPath $d -Directory | Where-Object { $_.Name -notmatch '^(mp|patchday\d|patch\d|patch2day|spupgrade)|eup|forest' } | ForEach-Object { @{ Name = $_.Name; File = (Join-Path $_.FullName 'dlc.rpf') } } | Where-Object { Test-Path -LiteralPath $_.File })
+    if (-not (Test-Path -LiteralPath $d)) { return }
+    return @(Get-ChildItem -LiteralPath $d -Directory | Where-Object { $_.Name -notmatch '^(mp|patchday\d|patch\d|patch2day|spupgrade)|eup|forest' } | ForEach-Object { @{ Name = $_.Name; File = (Join-Path $_.FullName 'dlc.rpf') } } | Where-Object { Test-Path -LiteralPath $_.File })
 }
 
 # A freshly unzipped kit does not know what an older copy installed
@@ -669,7 +717,7 @@ $modFile = @{ 'LSPD First Response' = 'plugins/LSPD First Response.dll'; 'MDT Pr
     'ScriptHookVDotNet' = 'ScriptHookVDotNet3.dll'; 'SimpleHUD' = 'SimpleHUD.asi'; 'ELS' = 'ELS.asi'; 'AIDispatch' = 'plugins/LSPDFR/AIDispatch.dll'
     'Riskier Traffic Stops' = 'plugins/LSPDFR/RiskierTrafficStops.dll'; 'Spotlight' = 'plugins/Spotlight.dll'; 'SmartSirenCutout' = 'plugins/LSPDFR/SmartSirenCutout.dll'
     'Deadly Weapons' = 'plugins/LSPDFR/DeadlyWeapons.dll'; 'Immersive Ambient Events' = 'plugins/LSPDFR/ImmersiveAmbientEvents.dll'; 'EUP Menu' = 'plugins/EUPMenu.dll'
-    'ScriptHookV' = 'ScriptHookV.dll'; 'HeapAdjuster' = 'HeapAdjuster.asi'; 'Packfile Limit Adjuster' = 'PackfileLimitAdjuster.asi' }
+    'ScriptHookV' = 'ScriptHookV.dll'; 'HeapAdjuster' = 'HeapAdjuster.asi'; 'Packfile Limit Adjuster' = 'PackfileLimitAdjuster.asi'; 'Add-On Vehicle Spawner' = 'AddonSpawner.asi' }
 # These go in through OpenIV or need care, so the kit only tells you about them
 $byHand = 'ELS', 'BCSO car pack', 'EUP Law and Order', 'Street name and postal map', 'Forests of San Andreas', 'BlueLine Realism'
 $versionFile = Join-Path $KitRoot 'versions.txt'
@@ -710,7 +758,7 @@ function Get-LatestVersion($m) {
 
 function Get-InstalledMods {
     $seen = @{}
-    foreach ($set in @($core, $plugins, $lights, $limits, $carset, $traffic, $minimap, $location, $forest) + $callouts + $voice + $realism + $graphics) {
+    foreach ($set in @($core, $plugins, $lights, $limits, $carset, $traffic, $minimap, $location, $forest) + $callouts + $voice + $realism + $graphics + $trafficCars) {
         foreach ($m in $set.Mods) {
             if ($seen[$m.Name] -or $m.Tag) { continue }   # a fixed version is chosen on purpose
             $on = if ($modFile[$m.Name]) { Test-Game $modFile[$m.Name] } else { Test-Done $set.Name }
@@ -795,8 +843,8 @@ function Repair-Install {
         if ($todo.Count -and -not (Ask-YesNo 'Fix these now?')) { return }
         $one = { param($m, $folder) @{ Name = "repair:$($m.Name)"; Folder = $folder; Mods = @($m) } }
         $by = { param($n) $plugins.Mods | Where-Object { $_.Name -eq $n } }
-        $jobs = @{ damage = (& $one (& $by 'Damage Tracker Framework') $plugins.Folder); callout = (& $one (& $by 'Callout Interface') $plugins.Folder); shv = (& $one $shv $lights.Folder); shvdn = (& $one $shvdn '5-Traffic'); cdf = (& $one (& $by 'Policing Redefined') $plugins.Folder); els = (& $one ($lights.Mods | Where-Object { $_.Name -eq 'ELS' }) $lights.Folder); limits = $limits }
-        foreach ($t in 'shv', 'els', 'limits', 'damage', 'cdf', 'callout', 'shvdn') {
+        $jobs = @{ damage = (& $one (& $by 'Damage Tracker Framework') $plugins.Folder); callout = (& $one (& $by 'Callout Interface') $plugins.Folder); shv = (& $one $shv $lights.Folder); shvdn = (& $one $shvdn '5-Traffic'); cdf = (& $one (& $by 'Policing Redefined') $plugins.Folder); els = (& $one ($lights.Mods | Where-Object { $_.Name -eq 'ELS' }) $lights.Folder); spawner = (& $one $spawner $helper.Folder); limits = $limits }
+        foreach ($t in 'shv', 'els', 'limits', 'damage', 'cdf', 'callout', 'shvdn', 'spawner') {
             if ($todo -notcontains $t) { continue }
             Get-Set $jobs[$t]; Clear-Done $jobs[$t].Name
             $x = @{ KeepIni = $true }; if ($t -eq 'els') { $x.OnlyRel = '^AdvancedHookV\.dll$' }
@@ -892,10 +940,11 @@ try {
         Say "  13 Add realism add-ons: stops, spotlight, siren cutoff, weapons, events, uniforms"
         Say "  14 Check for mod updates"
         Say '  15 Update this kit'
-        Say "  16 Add a graphics mod`n"
-        $Stage = (Read-Host 'Pick 1-16').Trim()
+        Say '  16 Add a graphics mod'
+        Say "  17 Add more kinds of cars to traffic`n"
+        $Stage = (Read-Host 'Pick 1-17').Trim()
     }
-    if (@(1..16 | ForEach-Object { "$_" }) -notcontains $Stage) { throw 'Pick a number from 1 to 16.' }
+    if (@(1..17 | ForEach-Object { "$_" }) -notcontains $Stage) { throw 'Pick a number from 1 to 17.' }
     if ($Stage -eq '15') { Update-Kit; return }
     if (-not $GamePath) { $GamePath = & $installer -FindOnly }
     if ($Stage -eq '11') { & (Join-Path $PSScriptRoot 'Report.ps1') -GamePath $GamePath; return }
@@ -991,6 +1040,26 @@ try {
             Say 'RTX lighting and DLSS are in the NVE ReShade Graphics menu in the game. RTX needs an RTX 20 series card or newer.' Yellow
             Say 'Play LSPDFR may not start with it. If so: start GTA V from Steam, wait for its main menu, open RAGEPluginHook.exe, and pick Story Mode once it has loaded.' Yellow
         }
+        return
+    }
+    if ($Stage -eq '17') {
+        Assert-Base
+        $i = Ask-Choice 'Which traffic mod? Only one can be used at a time.' (@($trafficCars | ForEach-Object { Get-Label $_ }) + 'Cancel')
+        if ($i -ge $trafficCars.Count) { return }
+        $g = $trafficCars[$i]
+        if (-not @(Resolve-Have @($g)).Count) {
+            if ((Test-Game 'AddonSpawner.asi') -and -not @($trafficCars | Where-Object { Test-Have $_ }).Count) { Remove-Set $helper }
+            return
+        }
+        foreach ($o in $trafficCars | Where-Object { $_.Name -ne $g.Name -and (Test-Have $_) }) {
+            if (-not (Ask-YesNo "$($o.Name) has to come out first. Remove it?")) { Say 'Nothing was changed.'; return }
+            Remove-Set $o; if (Test-Have $o) { return }
+        }
+        if (-not (Test-Done $limits.Name)) { Get-Set $limits; Install-Set $limits @{ KeepIni = $true } }
+        Get-Set $g
+        Install-SetPlus $g
+        Say "`nDrive around for a few minutes to see the new cars. They come in gradually." Yellow
+        Say 'Add-On Vehicle Spawner keeps the online cars from vanishing. F5 opens its menu. You can change that key in AddonSpawner\settings_menu.ini.' Yellow
         return
     }
     if ($Stage -eq '7') {

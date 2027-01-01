@@ -138,6 +138,15 @@ function Get-Plan($dir, $archive = '') {
     }
     $adj = @($files | Where-Object { $_.Name -match '^(PackfileLimit|Heap)Adjuster\.(asi|ini)$' })
     if ($adj | Where-Object { $_.Extension -eq '.asi' }) { foreach ($f in $adj) { [pscustomobject]@{ From = $f.FullName; Rel = $f.Name } }; return }
+    $spawn = @($files | Where-Object { $_.Name -eq 'AddonSpawner.asi' })
+    if ($spawn.Count -eq 1) {
+        $base = $spawn[0].Directory.FullName
+        foreach ($f in Get-ChildItem -LiteralPath $base -Recurse -File) {
+            $rel = $f.FullName.Substring($base.Length).TrimStart('\', '/')
+            if ($rel -match '^AddonSpawner([\\/]|\.asi$)') { [pscustomobject]@{ From = $f.FullName; Rel = $rel } }
+        }
+        return
+    }
     $hud = @($files | Where-Object { $_.Name -eq 'SimpleHUD.asi' })
     if ($hud.Count -eq 1) {
         $base = $hud[0].Directory.FullName

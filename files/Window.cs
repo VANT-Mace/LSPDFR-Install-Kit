@@ -8,7 +8,7 @@ using System.Text;
 using System.Windows.Forms;
 
 [assembly: System.Reflection.AssemblyTitle("LSPDFR Setup Kit")]
-[assembly: System.Reflection.AssemblyVersion("0.2.0.0")]
+[assembly: System.Reflection.AssemblyVersion("0.3.0.0")]
 
 namespace LspdfrKit
 {
@@ -60,7 +60,7 @@ namespace LspdfrKit
             Text = "LSPDFR Setup Kit";
             BackColor = Bg; ForeColor = Fg;
             Font = new Font("Segoe UI", 9.5f);
-            ClientSize = new Size(1060, 770); MinimumSize = new Size(1000, 640);
+            ClientSize = new Size(1060, 804); MinimumSize = new Size(1000, 640);
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
             StartPosition = FormStartPosition.CenterScreen;
             Build();
@@ -90,6 +90,7 @@ namespace LspdfrKit
             AddAction(left, "Car packs from Cars folder", "3", "", ref y, false);
             AddAction(left, "Realism add-ons", "13", "", ref y, false);
             AddAction(left, "Graphics mod (RTX, DLSS)", "16", "", ref y, false);
+            AddAction(left, "Traffic cars (more variety)", "17", "", ref y, false);
             AddAction(left, "Real Traffic AI", "4", "", ref y, false);
             AddAction(left, "AIDispatch", "5", "1", ref y, false);
             AddAction(left, "BlueLine Realism (paid)", "5", "2", ref y, false);
@@ -137,7 +138,7 @@ namespace LspdfrKit
             change.Click += delegate { PickGame(); };
             top.Controls.Add(pathLabel); top.Controls.Add(change);
             string[] names = { "LSPDFR", "Policing Redefined", "MDT Pro (CAD)", "UnitedCallouts", "ELS lighting", "Police cars", "Extra callouts", "Street-name map", "Location display", "Forest map", "Real Traffic AI", "AI dispatch",
-                "Risky stops", "Spotlight", "Siren cutoff", "Deadly Weapons", "Ambient events", "EUP uniforms", "Graphics mod" };
+                "Risky stops", "Spotlight", "Siren cutoff", "Deadly Weapons", "Ambient events", "EUP uniforms", "Graphics mod", "Traffic cars" };
             TableLayoutPanel grid = new TableLayoutPanel { Location = new Point(14, 52), Size = new Size(top.Width - 30, 138), Anchor = pathLabel.Anchor, ColumnCount = 5, RowCount = 4, BackColor = Card, Padding = new Padding(8, 6, 8, 6) };
             for (int i = 0; i < 5; i++) grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20f));
             for (int i = 0; i < 4; i++) grid.RowStyles.Add(new RowStyle(SizeType.Percent, 25f));
@@ -294,6 +295,8 @@ namespace LspdfrKit
             Mark("EUP uniforms", Has("plugins", "EUPMenu.dll") && done.Contains("\nUniforms\n"), null);
             string look = done.Contains("\nNaturalVision\n") ? "NaturalVision" : done.Contains("\nVisualV\n") ? "VisualV" : "";
             Mark("Graphics mod", game != "" && look != "", look);
+            string cars2 = done.Contains("\nLos Angeles Traffic\n") ? "LA Traffic" : done.Contains("\nTraffic Variety\n") ? "Traffic Variety" : "";
+            Mark("Traffic cars", game != "" && cars2 != "", cars2);
             Mark("AI dispatch", voice != "", voice);
         }
 
