@@ -39,7 +39,8 @@ EXTRAS (ADD ONE AT A TIME, PLAY A SHIFT AFTER EACH)
                       installed, turn postals off in SimpleHUD.ini.
   Forest map          Thicker woods. Also through OpenIV.
   Realism add-ons     Riskier Traffic Stops, Spotlight, Deadly Weapons,
-                      Immersive Ambient Events, gas and EUP uniforms.
+                      Immersive Ambient Events, gas, seatbelt, blinkers,
+                      a speedometer and EUP uniforms.
                       Tick the ones you want. EUP goes in through OpenIV.
   Other vehicles      A box with every car pack: ones the kit can get, ones
                       you put in the Cars folder, and ones you have. Tick one

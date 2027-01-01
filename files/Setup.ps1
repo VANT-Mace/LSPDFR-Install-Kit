@@ -19,6 +19,8 @@ $lights = @{ Name = 'Emergency lighting'; Folder = '3-Lighting'; Mods = @(
 $limits = @{ Name = 'Memory limits'; Folder = '3b-Limits'; Mods = @($lights.Mods[0],
     @{ Name = 'HeapAdjuster'; Match = 'heap.?adjust|heap.?limit'; Page = 'https://www.nexusmods.com/gta5/mods/2696'; Tip = 'Nexus needs a free account. This stops the out of game memory crash.' },
     @{ Name = 'Packfile Limit Adjuster'; Match = 'packfile'; Page = 'https://www.gta5-mods.com/tools/packfile-limit-adjuster' }) }
+# Big car packs and NaturalVision fill the small space the game keeps for textures, and then roads stop showing
+$texture = @{ Name = 'Resource Adjuster'; Match = 'resource.?adjust'; Page = 'https://www.gta5-mods.com/tools/resource-adjuster' }
 $carset = @{ Name = 'Police cars'; Folder = '4-Cars'; Mods = @(
     @{ Name = 'BCSO car pack'; Match = 'bcso'; Page = "$lc/vehiclemodels/49415-els-bcso-pack-addonreplace/" }) }
 $shv = $lights.Mods[0]
@@ -60,6 +62,12 @@ $realism = @(
         @{ Name = 'Immersive Ambient Events'; Match = 'immersive.?ambient'; Page = "$lc/scripts/44840-immersive-ambient-events/"; Tip = 'Use the normal download, not LML.' }) },
     @{ Name = 'Gas'; Folder = '27-Gas'; Label = 'Gas (fuel gauge, gas stations, running out)'; Mods = @(
         @{ Name = "XR's Fuel Enhancement"; Match = '(?<![a-z])xr.{0,6}fuel|fuel.?(plugin|enhance)'; Page = "$lc/scripts/54317-xrs-fuel-enhancement-jerry-cans-update/" }) },
+    @{ Name = 'Seatbelt'; Folder = '28-Seatbelt'; Label = 'Seatbelt (buckle up, or go through the windshield)'; Ini = 'Seatbelt.ini'; Mods = @(
+        @{ Name = 'Seatbelt'; Match = 'seat.?belt'; Page = "$lc/scripts/38733-seatbelt/" }) },
+    @{ Name = 'Blinkers'; Folder = '29-Blinkers'; Label = 'Blinkers (turn signals and hazards, police cars only)'; Ini = 'TurnSignalV.ini'; Mods = @(
+        @{ Name = 'TurnSignalV'; Match = 'turn.?signal' ; Page = "$lc/scripts/55664-turnsignalv/" }) },
+    @{ Name = 'Speedometer'; Folder = '30-Speedometer'; Label = 'Speedometer (MPH on screen)'; Ini = 'Simple Speedometer.ini'; Mods = @(
+        @{ Name = 'Simple Speedometer'; Match = 'speedometer'; Page = "$lc/scripts/50701-simple-speedometer-in-kmh-and-mph/" }) },
     @{ Name = 'Uniforms'; Folder = '19-Uniforms'; Label = 'EUP uniforms (1.8 GB, installs through OpenIV)'; NeedsPackage = $true; Mods = @(
         @{ Name = 'EUP Menu'; Match = 'eup.?menu'; Page = "$lc/scripts/13245-eup-menu/" },
         @{ Name = 'EUP Law and Order'; Match = 'eup(?!.?menu)|law.{0,5}order'; Page = 'https://www.lcpdfr.com/files/file/8151-emergency-uniforms-pack/'; Tip = 'Choose the OIV version, not LML. It is 1.8 GB.'; Minutes = 120 }) })
@@ -668,6 +676,13 @@ function Get-NewCars($names) {
 function Test-Game($parts) { Test-Path -LiteralPath (Join-Path $pass.GamePath $parts) }
 
 # What is installed but missing something it needs
+$preload = '(?im)^(\s*Main\.PreloadAllModels\s*=\s*)true\b'
+function Test-Preload { $f = [IO.Path]::Combine($pass.GamePath, 'lspdfr', 'lspdfr.ini'); (Test-Path -LiteralPath $f) -and [IO.File]::ReadAllText($f) -match $preload }
+function Set-Preload {
+    $rel = [IO.Path]::Combine('lspdfr', 'lspdfr.ini'); $f = Join-Path $pass.GamePath $rel
+    Invoke-Installer @{ Track = @($rel) }; [IO.File]::WriteAllText($f, [regex]::Replace([IO.File]::ReadAllText($f), $preload, '${1}false'))
+    Say 'LSPDFR now loads models only when it needs them.' Green
+}
 function Get-Problems {
     $p = @(); $lp = 'plugins/LSPDFR'
     $pr = Test-Game "$lp/PolicingRedefined.dll"
@@ -695,6 +710,11 @@ function Get-Problems {
     if ((Test-Game 'plugins/EUPMenu.dll') -and -not (Test-Eup)) { $p += @{ Text = 'EUP Menu is installed without the EUP uniforms. Run Realism add-ons and pick EUP uniforms'; Fix = '' } }
     $packs = @(Get-AddedPacks)
     if (($packs.Count -or (Test-Eup)) -and -not ((Test-Game 'HeapAdjuster.asi') -and (Test-Game 'PackfileLimitAdjuster.asi'))) { $p += @{ Text = 'Add-on packs are installed without the memory limit files (out of game memory crash)'; Fix = 'limits' } }
+    $big = ($packs | ForEach-Object { (Get-Item -LiteralPath $_.File).Length } | Measure-Object -Sum).Sum -gt 2GB
+    if (($big -or (Test-Done 'NaturalVision')) -and -not (Test-Game 'GTAV.ResourceAdjuster.asi')) { $p += @{ Text = 'Your big car packs or NaturalVision need Resource Adjuster, or roads and buildings can vanish'; Fix = 'texture' } }
+    if ($big -and (Test-Preload)) { $p += @{ Text = 'LSPDFR loads every police model at the start, which is too much with big car packs'; Fix = 'preload' } }
+    if ((Test-Game 'HeapAdjuster.asi') -and (Test-Game 'GTAV.HeapAdjuster.asi')) { $p += @{ Text = 'Two HeapAdjuster files load at once. Only one is needed'; Fix = 'heap' } }
+    if ((Test-Game 'plugins/Seatbelt.dll') -and -not (Test-Game 'NAudio.dll')) { $p += @{ Text = 'Seatbelt needs NAudio 2.2.1, or it turns itself off. Copy NAudio.dll and its other NAudio files from the Seatbelt or MCCallouts download to beside GTA5.exe'; Fix = '' } }
     if ($packs.Count -and -not (Test-Game 'OpenIV.asi')) { $p += @{ Text = 'The mods folder needs OpenIV.asi: in OpenIV, Tools > ASI Manager'; Fix = '' } }
     if (@(@($trafficCars) + $driving | Where-Object { Test-Done $_.Name }).Count -and -not (Test-Game 'AddonSpawner.asi')) { $p += @{ Text = 'Add-On Vehicle Spawner is missing, so online cars vanish from traffic'; Fix = 'spawner' } }
     $scripts = Join-Path $pass.GamePath 'scripts'
@@ -793,7 +813,8 @@ $modFile = @{ 'LSPD First Response' = 'plugins/LSPD First Response.dll'; 'MDT Pr
     'Riskier Traffic Stops' = 'plugins/LSPDFR/RiskierTrafficStops.dll'; 'Spotlight' = 'plugins/Spotlight.dll'; 'SmartSirenCutout' = 'plugins/LSPDFR/SmartSirenCutout.dll'
     'Deadly Weapons' = 'plugins/LSPDFR/DeadlyWeapons.dll'; 'Immersive Ambient Events' = 'plugins/LSPDFR/ImmersiveAmbientEvents.dll'; 'EUP Menu' = 'plugins/EUPMenu.dll'
     'ScriptHookV' = 'ScriptHookV.dll'; 'HeapAdjuster' = 'HeapAdjuster.asi'; 'Packfile Limit Adjuster' = 'PackfileLimitAdjuster.asi'; 'Add-On Vehicle Spawner' = 'AddonSpawner.asi'; 'Menyoo' = 'Menyoo.asi'
-    'InversePower' = 'InversePower.asi'; "XR's Fuel Enhancement" = 'plugins/LSPDFR/FuelPlugin.dll' }
+    'InversePower' = 'InversePower.asi'; "XR's Fuel Enhancement" = 'plugins/LSPDFR/XRsFuelEnhancement.dll'
+    'Seatbelt' = 'plugins/Seatbelt.dll'; 'TurnSignalV' = 'plugins/TurnSignalV.dll'; 'Simple Speedometer' = 'plugins/Simple Speedometer.dll'; 'Resource Adjuster' = 'GTAV.ResourceAdjuster.asi' }
 # These go in through OpenIV or need care, so the kit only tells you about them
 $byHand = @($vehicles | ForEach-Object { $_.Name }) + 'Drive V', 'ELS', 'BCSO car pack', 'EUP Law and Order', 'Street name and postal map', 'Forests of San Andreas', 'BlueLine Realism'
 $versionFile = Join-Path $KitRoot 'versions.txt'
@@ -921,14 +942,17 @@ function Repair-Install {
         if ($todo.Count -and -not (Ask-YesNo 'Fix these now?')) { return }
         $one = { param($m, $folder) @{ Name = "repair:$($m.Name)"; Folder = $folder; Mods = @($m) } }
         $by = { param($n) $plugins.Mods | Where-Object { $_.Name -eq $n } }
-        $jobs = @{ damage = (& $one (& $by 'Damage Tracker Framework') $plugins.Folder); callout = (& $one (& $by 'Callout Interface') $plugins.Folder); shv = (& $one $shv $lights.Folder); shvdn = (& $one $shvdn '5-Traffic'); cdf = (& $one (& $by 'Policing Redefined') $plugins.Folder); els = (& $one ($lights.Mods | Where-Object { $_.Name -eq 'ELS' }) $lights.Folder); spawner = (& $one $spawner $helper.Folder); limits = $limits }
-        foreach ($t in 'shv', 'els', 'limits', 'damage', 'cdf', 'callout', 'shvdn', 'spawner') {
+        $jobs = @{ damage = (& $one (& $by 'Damage Tracker Framework') $plugins.Folder); callout = (& $one (& $by 'Callout Interface') $plugins.Folder); shv = (& $one $shv $lights.Folder); shvdn = (& $one $shvdn '5-Traffic'); cdf = (& $one (& $by 'Policing Redefined') $plugins.Folder); els = (& $one ($lights.Mods | Where-Object { $_.Name -eq 'ELS' }) $lights.Folder); spawner = (& $one $spawner $helper.Folder); limits = $limits; texture = (& $one $texture '31-Textures') }
+        foreach ($t in 'shv', 'els', 'limits', 'texture', 'damage', 'cdf', 'callout', 'shvdn', 'spawner') {
             if ($todo -notcontains $t) { continue }
             Get-Set $jobs[$t]; Clear-Done $jobs[$t].Name
             $x = @{ KeepIni = $true }; if ($t -eq 'els') { $x.OnlyRel = '^AdvancedHookV\.dll$' }
             Install-Set $jobs[$t] $x
             if ($t -ne 'limits') { Clear-Done $jobs[$t].Name }
         }
+        if ($todo -contains 'texture' -and (Test-Game 'GTAV.ResourceAdjuster.asi')) { Say 'If the game will not start after this, take GTAV.ResourceAdjuster.asi out of the GTA V folder.' Yellow }
+        if ($todo -contains 'preload') { Set-Preload }
+        if ($todo -contains 'heap') { Invoke-Installer @{ RemoveFiles = $true; Only = '(?!)'; Also = @('GTAV.HeapAdjuster.asi') } }
         if ($todo -contains 'retired') { Remove-Retired $false }
         if ($todo -contains 'json') { Copy-Json }
         if ($todo -contains 'garage') {
@@ -1038,6 +1062,40 @@ function Select-Vehicles {
         if ($script:lastPacks.Count) { Set-Done "from:$($x.Name)|$($script:lastPacks -join '|')"; if ($x.Set) { Set-Done $x.Name } }
     }
     Say "`nThe new cars are in the sheriff garage. Play for a bit before adding another pack, so you know this one works." Yellow
+}
+
+# A letter or sign that no installed mod uses. ELS.ini holds numbers, the others hold names.
+function Get-FreeLetter {
+    $g = $pass.GamePath; $used = @{}
+    $ini = @(Get-ChildItem -LiteralPath $g -File -Filter '*.ini' -ErrorAction SilentlyContinue)
+    foreach ($d in 'lspdfr', 'plugins', 'scripts') { $ini += @(Get-ChildItem -LiteralPath (Join-Path $g $d) -Recurse -File -Filter '*.ini' -ErrorAction SilentlyContinue) }
+    foreach ($f in $ini | Where-Object { $_.Length -lt 1000000 }) {
+        $els = $f.Name -eq 'ELS.ini'
+        foreach ($m in [regex]::Matches([IO.File]::ReadAllText($f.FullName), '(?m)^[^;#=\r\n]+=\s*"?(\w+)')) { $v = $m.Groups[1].Value; if ($els) { if ($v -eq '190') { $v = 'OemPeriod' } elseif ($v -eq '188') { $v = 'Oemcomma' } elseif ($v -match '^(6[5-9]|[78]\d|90)$') { $v = "$([char][int]$v)" } else { continue } }; $used[$v] = $true }
+    }
+    foreach ($n in 'N', 'K', 'Y', 'OemPeriod', 'Oemcomma') { if (-not $used[$n]) { return $n } }
+    return 'N'
+}
+function Find-PluginIni($n) { Get-ChildItem -LiteralPath (Join-Path $pass.GamePath 'plugins') -Recurse -File -Filter $n -ErrorAction SilentlyContinue | Select-Object -First 1 }
+
+# First settings for the driving add-ons, so their keys do not clash with Policing Redefined's
+function Set-RideKeys($new) {
+    foreach ($s in $new) {
+        $f = Find-PluginIni $s.Ini; $t = if ($f) { [IO.File]::ReadAllText($f.FullName) } else { '' }; $n = $t
+        if ($s.Name -eq 'Seatbelt') {
+            $k = Get-FreeLetter; $n = [regex]::Replace($t, '(?im)^([^;#=\r\n]*=\s*"?)LControlKey\b', "`${1}$k")
+            if ($n -ne $t) { Say "Seatbelt: press $(@{ OemPeriod = '. (period)'; Oemcomma = ', (comma)' }[$k] + $(if ($k.Length -eq 1) { $k })) to buckle and unbuckle." Yellow }
+            else { Say 'Seatbelt: it uses Left Ctrl, which is also part of Ctrl + B for backup. Change it in Edit controls, or type OpenSeatbeltSettings in the F4 console.' Yellow }
+        }
+        if ($s.Name -eq 'Speedometer') {
+            $n = [regex]::Replace($t, '(?im)^(\s*DefaultUnit\s*=\s*"?)km/?h\b', { param($m) $m.Groups[1].Value + $(if ($m.Value -cmatch 'K') { 'MPH' } else { 'mph' }) })
+            $mph = $n -ne $t
+            $n = [regex]::Replace($n, '(?im)^([^;#=\r\n]*=\s*"?)F10\b', '${1}None')
+            if (-not $mph) { Say 'Speedometer: if it shows km/h, press F10 in the game to switch to MPH.' Yellow }
+        }
+        if ($s.Name -eq 'Blinkers') { Say 'Blinkers: Left and Right arrow to signal, Down arrow for hazards. Same key again turns them off. They only work in police cars, and menus that use the arrows will set them off too.' Yellow }
+        if ($n -ne $t) { [IO.File]::WriteAllText($f.FullName, $n) }
+    }
 }
 
 # An F key that no installed mod uses. Keys are written as names (F7), or as numbers in ELS.ini.
@@ -1198,7 +1256,7 @@ try {
         Say '  10 Undo everything'
         Say '  11 Make a log file for troubleshooting'
         Say '  12 Check and repair'
-        Say "  13 Add realism add-ons: stops, spotlight, weapons, events, gas, uniforms"
+        Say "  13 Add realism add-ons: stops, spotlight, weapons, events, gas, seatbelt, blinkers, speedometer, uniforms"
         Say "  14 Check for mod updates"
         Say '  15 Update this kit'
         Say '  16 Add a graphics mod'
@@ -1271,15 +1329,17 @@ try {
         $sets = @(Resolve-Have @($picked | ForEach-Object { $realism[$_] })); if (-not $sets.Count) { return }
         $eup = @($sets | Where-Object { $_.NeedsPackage })
         if ($eup.Count -and -not (Test-Done $limits.Name)) { Get-Set $limits; Install-Set $limits @{ KeepIni = $true } }
+        $new = @($sets | Where-Object { $_.Ini -and -not (Find-PluginIni $_.Ini) })
         foreach ($s in $sets) { if (-not (Test-Done $s.Name)) { Get-Set $s } }
         # Riskier Traffic Stops asks for its own settings file to be replaced
         foreach ($s in $sets) { if (-not $s.NeedsPackage) { Install-Set $s $(if ($s.Name -eq 'Riskier Traffic Stops') { @{} } else { @{ KeepIni = $true } }) } }
         Copy-Json
         foreach ($s in $eup) { Install-SetPlus $s }
+        Say ''; Set-RideKeys $new
         Set-EditorKey
         $left = Get-Problems
         if ($left.Count) { Say "`nStill needs attention. Click Check and repair:" Yellow; $left | ForEach-Object { Say "  - $($_.Text)" Yellow } }
-        Say "`nSpotlight, EUP Menu and Damage Tracker only run if RAGE loads all plugins on startup: hold Shift while starting Play LSPDFR, then the Plugins tab." Yellow
+        Say "`nSpotlight, Seatbelt, Blinkers, Speedometer, EUP Menu and Damage Tracker only run if RAGE loads all plugins on startup: hold Shift while starting Play LSPDFR, then the Plugins tab." Yellow
         if ($sets | Where-Object { $_.Name -eq 'Spotlight' }) { Say 'Spotlight moves with Numpad 2, 4, 6 and 8, and Callout Interface also uses Numpad 6. Run the Key setup wizard in Edit controls to sort that out.' Yellow }
         if ($sets | Where-Object { $_.Name -eq 'Gas' }) { Say 'Gas: fill up a patrol car early in your first shift, to see how it works and if it charges you.' Yellow }
         if ($eup.Count) { Say 'EUP uniforms need a multiplayer character. Press F11 in the game to make one.' Yellow }
@@ -1305,6 +1365,7 @@ try {
         }
         Say "`nIn the game's graphics settings, use DirectX 11 and turn MSAA off." Yellow
         if ($g.Name -eq 'NaturalVision') {
+            if (-not (Test-Game 'GTAV.ResourceAdjuster.asi')) { Say 'Now click Check and repair, which adds Resource Adjuster. Without it, roads and buildings can vanish.' Yellow }
             if (-not ((Test-Game 'dxgi.dll') -or (Test-Game 'd3d11.dll'))) { Say 'Its ReShade files were not recognized, so copy them from the ReShade folder in the download to beside GTA5.exe yourself. RTX and DLSS need them.' Yellow }
             Say 'RTX lighting and DLSS are in the NVE ReShade Graphics menu in the game. RTX needs an RTX 20 series card or newer.' Yellow
             Say 'Play LSPDFR may not start with it. If so: start GTA V from Steam, wait for its main menu, open RAGEPluginHook.exe, and pick Story Mode once it has loaded.' Yellow
