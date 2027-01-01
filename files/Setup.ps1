@@ -66,7 +66,7 @@ $realism = @(
         @{ Name = 'Seatbelt'; Match = 'seat.?belt'; Page = "$lc/scripts/38733-seatbelt/" }) },
     @{ Name = 'Blinkers'; Folder = '29-Blinkers'; Label = 'Blinkers (turn signals and hazards, police cars only)'; Ini = 'TurnSignalV.ini'; Mods = @(
         @{ Name = 'TurnSignalV'; Match = 'turn.?signal' ; Page = "$lc/scripts/55664-turnsignalv/" }) },
-    @{ Name = 'Speedometer'; Folder = '30-Speedometer'; Label = 'Speedometer (MPH on screen)'; Ini = 'Simple Speedometer.ini'; Mods = @(
+    @{ Name = 'Speedometer'; Folder = '30-Speedometer'; Label = 'Speedometer (MPH on screen)'; Ini = 'Simple Speedometer*.ini'; Mods = @(
         @{ Name = 'Simple Speedometer'; Match = 'speedometer'; Page = "$lc/scripts/50701-simple-speedometer-in-kmh-and-mph/" }) },
     @{ Name = 'Uniforms'; Folder = '19-Uniforms'; Label = 'EUP uniforms (1.8 GB, installs through OpenIV)'; NeedsPackage = $true; Mods = @(
         @{ Name = 'EUP Menu'; Match = 'eup.?menu'; Page = "$lc/scripts/13245-eup-menu/" },
@@ -814,7 +814,7 @@ $modFile = @{ 'LSPD First Response' = 'plugins/LSPD First Response.dll'; 'MDT Pr
     'Deadly Weapons' = 'plugins/LSPDFR/DeadlyWeapons.dll'; 'Immersive Ambient Events' = 'plugins/LSPDFR/ImmersiveAmbientEvents.dll'; 'EUP Menu' = 'plugins/EUPMenu.dll'
     'ScriptHookV' = 'ScriptHookV.dll'; 'HeapAdjuster' = 'HeapAdjuster.asi'; 'Packfile Limit Adjuster' = 'PackfileLimitAdjuster.asi'; 'Add-On Vehicle Spawner' = 'AddonSpawner.asi'; 'Menyoo' = 'Menyoo.asi'
     'InversePower' = 'InversePower.asi'; "XR's Fuel Enhancement" = 'plugins/LSPDFR/XRsFuelEnhancement.dll'
-    'Seatbelt' = 'plugins/Seatbelt.dll'; 'TurnSignalV' = 'plugins/TurnSignalV.dll'; 'Simple Speedometer' = 'plugins/Simple Speedometer.dll'; 'Resource Adjuster' = 'GTAV.ResourceAdjuster.asi' }
+    'Seatbelt' = 'plugins/Seatbelt.dll'; 'TurnSignalV' = 'plugins/TurnSignalV.dll'; 'Simple Speedometer' = 'plugins/Simple Speedometer 1.4.5.dll'; 'Resource Adjuster' = 'GTAV.ResourceAdjuster.asi' }
 # These go in through OpenIV or need care, so the kit only tells you about them
 $byHand = @($vehicles | ForEach-Object { $_.Name }) + 'Drive V', 'ELS', 'BCSO car pack', 'EUP Law and Order', 'Street name and postal map', 'Forests of San Andreas', 'BlueLine Realism'
 $versionFile = Join-Path $KitRoot 'versions.txt'
@@ -1076,14 +1076,15 @@ function Get-FreeLetter {
     foreach ($n in 'N', 'K', 'Y', 'OemPeriod', 'Oemcomma') { if (-not $used[$n]) { return $n } }
     return 'N'
 }
-function Find-PluginIni($n) { Get-ChildItem -LiteralPath (Join-Path $pass.GamePath 'plugins') -Recurse -File -Filter $n -ErrorAction SilentlyContinue | Select-Object -First 1 }
+function Find-PluginIni($n) { Get-ChildItem -LiteralPath (Join-Path $pass.GamePath 'plugins') -Recurse -File -Filter $n -ErrorAction SilentlyContinue }
 
 # First settings for the driving add-ons, so their keys do not clash with Policing Redefined's
 function Set-RideKeys($new) {
     foreach ($s in $new) {
-        $f = Find-PluginIni $s.Ini; $t = if ($f) { [IO.File]::ReadAllText($f.FullName) } else { '' }; $n = $t
+        $f = Find-PluginIni $s.Ini | Select-Object -First 1; $t = if ($f) { [IO.File]::ReadAllText($f.FullName) } else { '' }; $n = $t
         if ($s.Name -eq 'Seatbelt') {
-            $k = Get-FreeLetter; $n = [regex]::Replace($t, '(?im)^([^;#=\r\n]*=\s*"?)LControlKey\b', "`${1}$k")
+            $k = Get-FreeLetter; $n = [regex]::Replace($t, '(?im)^(\s*"?(?:SeatbeltKeyboardKey|SeatbeltKey|KeyboardKey)"?\s*[=:]\s*"?)\w+', "`${1}$k"); if ($n -eq $t) { $n = [regex]::Replace($t, '(?im)^([^;#=:\r\n]*(?<!Modifier)Key\w*\s*[=:]\s*"?)(LControlKey|LeftControl|LControl)\b', "`${1}$k") }
+            if ($n -eq $t) { Write-Log "Seatbelt settings: $(if ($f) { $f.FullName } else { 'no file' }): $((@($t -split '\r?\n' | Where-Object { $_ -match '(?i)key' } | Select-Object -First 8)) -join ' / ')" }
             if ($n -ne $t) { Say "Seatbelt: press $(@{ OemPeriod = '. (period)'; Oemcomma = ', (comma)' }[$k] + $(if ($k.Length -eq 1) { $k })) to buckle and unbuckle." Yellow }
             else { Say 'Seatbelt: it uses Left Ctrl, which is also part of Ctrl + B for backup. Change it in Edit controls, or type OpenSeatbeltSettings in the F4 console.' Yellow }
         }
@@ -1094,7 +1095,7 @@ function Set-RideKeys($new) {
             if (-not $mph) { Say 'Speedometer: if it shows km/h, press F10 in the game to switch to MPH.' Yellow }
         }
         if ($s.Name -eq 'Blinkers') { Say 'Blinkers: Left and Right arrow to signal, Down arrow for hazards. Same key again turns them off. They only work in police cars, and menus that use the arrows will set them off too.' Yellow }
-        if ($n -ne $t) { [IO.File]::WriteAllText($f.FullName, $n) }
+        if ($n -ne $t) { foreach ($x in Find-PluginIni $s.Ini) { if ([IO.File]::ReadAllText($x.FullName) -eq $t) { [IO.File]::WriteAllText($x.FullName, $n) } } }
     }
 }
 
