@@ -1,6 +1,6 @@
 # Pulls what can be pulled directly (GitHub), opens the official page for the rest,
 # picks up each file when your browser finishes, then runs the installer.
-param([ValidateSet('', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15')][string]$Stage = '', [ValidateSet('', '1', '2')][string]$VoiceMod = '', [string]$GamePath, [string]$WatchFolder, [switch]$NoBrowser, [int]$TimeoutMinutes = 20)
+param([ValidateSet('', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15', '16')][string]$Stage = '', [ValidateSet('', '1', '2')][string]$VoiceMod = '', [string]$GamePath, [string]$WatchFolder, [switch]$NoBrowser, [int]$TimeoutMinutes = 20)
 $ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'
 try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch {}
 $lc = 'https://www.lcpdfr.com/downloads/gta5mods'
@@ -63,6 +63,11 @@ $realism = @(
     @{ Name = 'Uniforms'; Folder = '19-Uniforms'; Label = 'EUP uniforms (1.8 GB, installs through OpenIV)'; NeedsPackage = $true; Mods = @(
         @{ Name = 'EUP Menu'; Match = 'eup.?menu'; Page = "$lc/scripts/13245-eup-menu/" },
         @{ Name = 'EUP Law and Order'; Match = 'eup(?!.?menu)|law.{0,5}order'; Page = 'https://www.lcpdfr.com/files/file/8151-emergency-uniforms-pack/'; Tip = 'Choose the OIV version, not LML. It is 1.8 GB.'; Minutes = 120 }) })
+$graphics = @(
+    @{ Name = 'VisualV'; Folder = '20-VisualV'; Label = 'VisualV: free, better weather and lighting, light on your PC'; NeedsPackage = $true; Mods = @(
+        @{ Name = 'VisualV'; Match = 'visual.?v(?!ision)'; Page = 'https://www.gta5-mods.com/misc/visualv'; Tip = 'Get the file marked Legacy.' }) },
+    @{ Name = 'NaturalVision'; Folder = '21-NaturalVision'; Label = 'NaturalVision Evolved: RTX lighting and DLSS, heavier'; NeedsPackage = $true; InOrder = $true; Mods = @(
+        @{ Name = 'NaturalVision Evolved'; Match = 'natural.?vision|^nve'; Page = 'https://content.razedmods.com'; Tip = 'Sign in there with Discord. Get NaturalVision EVOLVED, Single Player, for Legacy. Not Enhanced, and not FiveM.'; Minutes = 240 }) })
 $voiceFiles = 'grammar.?police|vocal.?dispatch|nexus.?dispatch|dynamic.?dispatch|ai.?dispatch|^blr|blue.?line'
 . (Join-Path $PSScriptRoot 'Common.ps1')
 
@@ -114,7 +119,7 @@ function Get-FromOldKit($m, $dest) {
 function Import-OldKits {
     if (-not @(Get-OldKits).Count) { return }
     $mine = Join-Path $KitRoot 'Downloads'; $got = 0
-    foreach ($set in @($core, $plugins, $lights, $limits, $carset, $traffic, $minimap, $location, $forest) + $callouts + $realism) {
+    foreach ($set in @($core, $plugins, $lights, $limits, $carset, $traffic, $minimap, $location, $forest) + $callouts + $realism + $graphics) {
         $dest = Join-Path $mine $set.Folder
         foreach ($m in $set.Mods) {
             if (Get-ChildItem -LiteralPath $mine -Recurse -File | Where-Object { $exts -contains $_.Extension -and $_.Name -match $m.Match }) { continue }
@@ -256,7 +261,15 @@ function Install-SetPlus($set) {
             if ($f.Extension -eq '.oiv') { Copy-Item -LiteralPath $f.FullName $tmp } else { Expand-Packages $f $tmp }
         }
         $oiv = @(Get-ChildItem -LiteralPath $tmp -Recurse -File -Filter '*.oiv' | Where-Object { $_.Name -notmatch 'uninstall|remove|compatib' -and $_.FullName.Substring($tmp.Length) -notmatch 'enhanced' } | Sort-Object Name)
-        if ($oiv.Count -gt 1 -and $set.Parts) {
+        if ($set.InOrder) {
+            # Numbered parts that all have to go in, first to last
+            $n = @{ ONE = 1; TWO = 2; THREE = 3; FOUR = 4; FIVE = 5 }
+            $oiv = @($oiv | Where-Object { $_.Name -match '(?i)part|^\s*\d+\s*[.\-]|installer' } | Sort-Object { if ($_.Name -match '(?i)part\s*(one|two|three|four|five)') { $n[$Matches[1]] } elseif ($_.Name -match '(\d+)') { [int]$Matches[1] } else { 99 } })
+            if (-not $oiv.Count) { throw "$($last.Name) has no installer packages inside. Check that you got the Single Player version for Legacy." }
+            Say "It has $($oiv.Count) parts. OpenIV opens once for each. Wait for one to finish before you go on to the next." Yellow
+            foreach ($o in $oiv) { Say "`n$($o.BaseName)" Cyan; Install-Oiv $o.FullName }
+        }
+        elseif ($oiv.Count -gt 1 -and $set.Parts) {
             $picked = @(Ask-Many $set.Parts @($oiv | ForEach-Object { $_.BaseName }))
             if (-not $picked.Count) { Say 'Nothing picked.' Yellow; return }
             foreach ($i in $picked) { Say "`n$($oiv[$i].BaseName)" Cyan; Install-Oiv $oiv[$i].FullName }
@@ -264,8 +277,75 @@ function Install-SetPlus($set) {
         elseif ($oiv.Count) { $pick = 0; if ($oiv.Count -gt 1) { $pick = Ask-Choice 'Which package do you want?' @($oiv | ForEach-Object { $_.Name }) }; Install-Oiv $oiv[$pick].FullName }
         elseif (@(Get-ChildItem -LiteralPath $tmp -Recurse -File -Filter 'dlc.rpf').Count) { Install-Cars $src '' $false }
         elseif ($set.NeedsPackage) { throw "$($last.Name) has no OpenIV package inside, so it needs installing by hand. Its instructions are in the download." }
+        Restore-GameConfig
     } finally { Remove-TempFolder $tmp }
     Set-Done $set.Name
+}
+
+# ----- mods you already have -----
+# Files that other mods need too, so removing one mod never takes them out
+$keepMods = 'ScriptHookV', 'ScriptHookVDotNet', 'Callout Interface', 'Damage Tracker Framework', 'Packfile Limit Adjuster', 'HeapAdjuster'
+function Get-OwnMods($set) { @($set.Mods | Where-Object { $keepMods -notcontains $_.Name }) }
+function Test-Have($set) {
+    if (Test-Done $set.Name) { return $true }
+    foreach ($m in Get-OwnMods $set) { if ($modFile[$m.Name] -and (Test-Game $modFile[$m.Name])) { return $true } }
+    return ($set.Name -eq 'Traffic AI' -and @(Get-ChildItem -LiteralPath (Join-Path $pass.GamePath 'scripts') -File -Filter 'real*traffic*.dll' -ErrorAction SilentlyContinue).Count -gt 0)
+}
+function Get-Label($set) { "$($set.Label)$(if (Test-Have $set) { '  (installed)' })" }
+
+# Asks what to do with the ones already there. Returns the ones to install.
+function Resolve-Have($sets, $again = 'Install again') {
+    $have = @($sets | Where-Object { Test-Have $_ }); if (-not $have.Count) { return $sets }
+    $names = ($have | ForEach-Object { $_.Name }) -join ', '
+    $a = Ask-Choice "You already have $names. What do you want to do?" @($again, 'Remove', 'Leave it')
+    if ($a -eq 0) { foreach ($s in $have) { Clear-Done $s.Name }; return $sets }
+    if ($a -eq 1) { foreach ($s in $have) { Remove-Set $s } }
+    return @($sets | Where-Object { $have -notcontains $_ })
+}
+
+function Remove-Set($set) {
+    Say "`n=== Removing: $($set.Name) ===" Cyan
+    $own = @(Get-OwnMods $set); $match = ($own | ForEach-Object { "($($_.Match))" }) -join '|'; $left = $false
+    $downloads = Join-Path $KitRoot 'Downloads'
+    if ($set.NeedsPackage) {
+        $tmp = New-TempFolder
+        try {
+            foreach ($f in Get-ChildItem -LiteralPath $downloads -Recurse -File | Where-Object { $exts -contains $_.Extension -and $_.Name -match $own[-1].Match }) { if ($f.Extension -eq '.oiv') { Copy-Item -LiteralPath $f.FullName $tmp } else { Expand-Packages $f $tmp } }
+            $all = @(Get-ChildItem -LiteralPath $tmp -Recurse -File -Filter '*.oiv' | Where-Object { $_.FullName.Substring($tmp.Length) -notmatch 'enhanced' })
+            $out = @($all | Where-Object { $_.Name -match 'uninstall|remover' }); $in = @($all | Where-Object { $_.Name -notmatch 'uninstall|remove|compatib' })
+            $rels = @(); foreach ($o in $in) { try { $rels += (@((Read-Oiv $o.FullName).Rels) -join '|') } catch {} }
+            if (-not (Ask-YesNo "This puts back the game files from before $($set.Name). Anything you changed in them yourself with OpenIV since then goes too. Go on?")) { Say 'Left as it was.'; return }
+            $code = 4
+            if ($in.Count) { $global:LASTEXITCODE = 0; & $installer @pass -Packages @($in | ForEach-Object { $_.Name }) -PackageRels $rels; $code = $LASTEXITCODE }
+            if ($code -eq 1) { throw 'That step did not finish. Fix the message above, then run this again.' }
+            if ($code -ne 0) {
+                # Its own uninstaller leaves newer mods alone. Only the parts that are there need it.
+                $use = @($out | Where-Object { $x = (Read-Oiv $_.FullName).Xml.OuterXml; $p = [regex]::Matches($x, '(?i)dlcpacks[\\/:]+([\w-]+)') | ForEach-Object { $_.Groups[1].Value }; -not $p -or @($p | Where-Object { Test-Path -LiteralPath ([IO.Path]::Combine($pass.GamePath, 'mods', 'update', 'x64', 'dlcpacks', $_)) }).Count })
+                if ($use.Count) { foreach ($o in $use) { Say "`n$($o.BaseName)" Cyan; Install-Oiv $o.FullName }; Restore-GameConfig }
+                else { $left = $true }
+            }
+        } finally { Remove-TempFolder $tmp }
+        if ($left) {
+            $after = @(@($minimap, $forest) + @($realism | Where-Object { $_.NeedsPackage }) + $graphics | Where-Object { $_.Name -ne $set.Name -and (Test-Have $_) } | ForEach-Object { $_.Name }) -join ' or '
+            if ($code -eq 3) { Say "$($set.Name) was not removed. Another mod changed the same game files after it$(if ($after) { ", probably $after" }). Remove that one first, then this one. You can add it again afterward." Yellow }
+            else { Say "There is no record of how $($set.Name) went in, so its game files were left alone. Undo everything can still take it out." Yellow }
+            return
+        }
+    }
+    $also = @()
+    foreach ($m in $own) {
+        if (-not $modFile[$m.Name]) { continue }
+        # Settings and logs the mod made for itself
+        $dir = Split-Path $modFile[$m.Name]; $base = [IO.Path]::GetFileNameWithoutExtension($modFile[$m.Name]); $full = Join-Path $pass.GamePath $dir
+        if ($dir -and (Test-Path -LiteralPath $full)) {
+            $also += @(Get-ChildItem -LiteralPath $full -File | Where-Object { $_.BaseName -eq $base }) + @(Get-ChildItem -LiteralPath $full -Directory | Where-Object { $_.Name -eq $base } | ForEach-Object { Get-ChildItem -LiteralPath $_.FullName -Recurse -File }) | ForEach-Object { $_.FullName.Substring($pass.GamePath.TrimEnd('\', '/').Length).TrimStart('\', '/') }
+        }
+    }
+    if ($set.Name -eq 'Traffic AI') { $also += @(Get-ChildItem -LiteralPath (Join-Path $pass.GamePath 'scripts') -File -Filter 'real*traffic*' -ErrorAction SilentlyContinue | ForEach-Object { [IO.Path]::Combine('scripts', $_.Name) }) }
+    Invoke-Installer @{ RemoveFiles = $true; Only = $match; Source = $downloads; Also = $also }
+    Clear-Done $set.Name
+    if (Test-Path -LiteralPath $versionFile) { [IO.File]::WriteAllLines($versionFile, [string[]]@(Get-Content -LiteralPath $versionFile | Where-Object { ($own | ForEach-Object { $_.Name }) -notcontains ($_ -split "`t")[0] })) }
+    Say "$($set.Name) is removed. Its download is kept, so you can add it again without downloading." Green
 }
 
 function Get-FileStamps($rels) {
@@ -273,8 +353,8 @@ function Get-FileStamps($rels) {
 }
 
 # Reads what the package will change, backs that up, then hands it to OpenIV.
-function Install-Oiv($path) {
-    Wait-OpenIV
+# The game files an OpenIV package changes, and its instructions
+function Read-Oiv($path) {
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $zip = [IO.Compression.ZipFile]::OpenRead($path)
     try {
@@ -287,7 +367,13 @@ function Install-Oiv($path) {
     foreach ($n in $d.SelectNodes('/package/content/add')) { $t = $n.InnerText.Trim(); $rels += "mods/$t"; $rels += $t }
     $rels = @($rels | Where-Object { $_ -notmatch '\.\.|:' } | ForEach-Object { [IO.Path]::Combine([string[]]@($_ -split '[\\/]+' | Where-Object { $_ })) } | Select-Object -Unique)
     if (-not $rels.Count) { $rels = @([IO.Path]::Combine('mods', 'update', 'update.rpf')) }
-    Invoke-Installer @{ Track = $rels }
+    return @{ Xml = $d; Rels = $rels }
+}
+
+function Install-Oiv($path) {
+    Wait-OpenIV
+    $info = Read-Oiv $path; $d = $info.Xml; $rels = @($info.Rels)
+    Invoke-Installer @{ Track = $rels; TrackName = (Split-Path $path -Leaf) }
     $keep = Join-Path $KitRoot (Split-Path $path -Leaf); Copy-Item -LiteralPath $path $keep -Force
     $before = Get-FileStamps $rels
     Say "`nOpenIV will open an installer. Click Install, and choose the MODS FOLDER." Yellow
@@ -300,16 +386,20 @@ function Install-Oiv($path) {
         if (-not (Ask-YesNo 'Try again?')) { throw 'Not finished. Run this again to continue.' }
     }
     Remove-Item -LiteralPath $keep -Force
-    if ($d.OuterXml -match 'gameconfig' -and (Test-Path -LiteralPath ([IO.Path]::Combine($pass.GamePath, 'mods', 'update', 'update.rpf')))) {
-        $cfg = Get-GameConfig
-        if ($cfg) {
-            Say "`nThat package has its own gameconfig, which can be too old for your game. OpenIV will open once more to put the right one back. Choose the MODS FOLDER." Yellow
-            $fix = Join-Path $KitRoot 'Install-Gameconfig.oiv'; New-CarPackage @() $cfg $fix
-            if (-not $NoBrowser) { try { Start-Process $fix } catch {} }
-            Ask-Continue 'Press Enter here once OpenIV says it is finished'
-            Remove-Item -LiteralPath $fix -Force
-        }
-    }
+    if ($d.OuterXml -match 'gameconfig') { $script:otherConfig = $true }
+}
+
+# A package can bring its own gameconfig, which may be too old for this game
+function Restore-GameConfig {
+    if (-not $script:otherConfig -or -not (Test-Path -LiteralPath ([IO.Path]::Combine($pass.GamePath, 'mods', 'update', 'update.rpf')))) { return }
+    $script:otherConfig = $false
+    $cfg = Get-GameConfig; if (-not $cfg) { return }
+    Say "`
+That package has its own gameconfig, which can be too old for your game. OpenIV will open once more to put the right one back. Choose the MODS FOLDER." Yellow
+    $fix = Join-Path $KitRoot 'Install-Gameconfig.oiv'; New-CarPackage @() $cfg $fix
+    if (-not $NoBrowser) { try { Start-Process $fix } catch {} }
+    Ask-Continue 'Press Enter here once OpenIV says it is finished'
+    Remove-Item -LiteralPath $fix -Force
 }
 
 function Assert-Base {
@@ -338,8 +428,8 @@ function Clear-Done($n) {
 function Add-Voice($set) {
     $dir = [IO.Path]::Combine($pass.GamePath, 'plugins', 'LSPDFR')
     if (-not (Test-Path -LiteralPath (Join-Path $dir 'PolicingRedefined.dll'))) { throw 'Run option 1 or 2 first. AI dispatch needs LSPDFR and Policing Redefined.' }
-    if (Test-Done $set.Name) {
-        if (-not (Ask-YesNo "$($set.Name) is already installed. Download the newest version?")) { return }
+    if (Test-Have $set) {
+        if (-not @(Resolve-Have @($set) 'Download the newest').Count) { return }
         $old = Join-Path (Join-Path $KitRoot 'Downloads') $set.Folder
         if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Recurse -Force }
         Clear-Done $set.Name; $script:wantNewest = $true
@@ -620,7 +710,7 @@ function Get-LatestVersion($m) {
 
 function Get-InstalledMods {
     $seen = @{}
-    foreach ($set in @($core, $plugins, $lights, $limits, $carset, $traffic, $minimap, $location, $forest) + $callouts + $voice + $realism) {
+    foreach ($set in @($core, $plugins, $lights, $limits, $carset, $traffic, $minimap, $location, $forest) + $callouts + $voice + $realism + $graphics) {
         foreach ($m in $set.Mods) {
             if ($seen[$m.Name] -or $m.Tag) { continue }   # a fixed version is chosen on purpose
             $on = if ($modFile[$m.Name]) { Test-Game $modFile[$m.Name] } else { Test-Done $set.Name }
@@ -801,10 +891,11 @@ try {
         Say '  12 Check and repair'
         Say "  13 Add realism add-ons: stops, spotlight, siren cutoff, weapons, events, uniforms"
         Say "  14 Check for mod updates"
-        Say "  15 Update this kit`n"
-        $Stage = (Read-Host 'Pick 1-15').Trim()
+        Say '  15 Update this kit'
+        Say "  16 Add a graphics mod`n"
+        $Stage = (Read-Host 'Pick 1-16').Trim()
     }
-    if (@(1..15 | ForEach-Object { "$_" }) -notcontains $Stage) { throw 'Pick a number from 1 to 15.' }
+    if (@(1..16 | ForEach-Object { "$_" }) -notcontains $Stage) { throw 'Pick a number from 1 to 16.' }
     if ($Stage -eq '15') { Update-Kit; return }
     if (-not $GamePath) { $GamePath = & $installer -FindOnly }
     if ($Stage -eq '11') { & (Join-Path $PSScriptRoot 'Report.ps1') -GamePath $GamePath; return }
@@ -840,7 +931,7 @@ try {
     if ($Stage -eq '12') { Repair-Install; return }
     Restore-Progress
     if ($Stage -eq '3') { Import-OldCars; if (-not (Test-Done $limits.Name)) { Get-Set $limits; Install-Set $limits @{ KeepIni = $true } }; Install-Cars (Join-Path $KitRoot 'Cars') ''; return }
-    if ($Stage -eq '4') { Get-Set $traffic; Install-Set $traffic; return }
+    if ($Stage -eq '4') { if (@(Resolve-Have @($traffic)).Count) { Get-Set $traffic; Install-Set $traffic }; return }
 
     if ($Stage -eq '5') {
         if (-not $VoiceMod) { Say "`n  1  AIDispatch: basic 10-codes, needs a Gemini key"
@@ -852,18 +943,19 @@ try {
 
     if ($Stage -eq '6') {
         Assert-Base
-        $picked = @(Ask-Many 'Which callout packs do you want?' @($callouts | ForEach-Object { $_.Label }))
+        $picked = @(Ask-Many 'Which callout packs do you want?' @($callouts | ForEach-Object { Get-Label $_ }))
         if (-not $picked.Count) { Say 'Nothing picked.' Yellow; return }
-        foreach ($i in $picked) { if (-not (Test-Done $callouts[$i].Name)) { Get-Set $callouts[$i] } }
-        foreach ($i in $picked) { Install-Set $callouts[$i] @{ KeepIni = $true } }
-        if ($picked -contains 2) { Set-ReloadKey; Say "`nMCCallouts: once the game has loaded, press Insert so the interiors load." Yellow }
+        $sets = @(Resolve-Have @($picked | ForEach-Object { $callouts[$_] })); if (-not $sets.Count) { return }
+        foreach ($s in $sets) { if (-not (Test-Done $s.Name)) { Get-Set $s } }
+        foreach ($s in $sets) { Install-Set $s @{ KeepIni = $true } }
+        if ($sets | Where-Object { $_.Name -eq 'MCCallouts' }) { Set-ReloadKey; Say "`nMCCallouts: once the game has loaded, press Insert so the interiors load." Yellow }
         Say "`nPlay a shift before adding anything else, so you know these work." Cyan; return
     }
     if ($Stage -eq '13') {
         Assert-Base
-        $picked = @(Ask-Many 'Which realism add-ons do you want?' @($realism | ForEach-Object { $_.Label }))
+        $picked = @(Ask-Many 'Which realism add-ons do you want?' @($realism | ForEach-Object { Get-Label $_ }))
         if (-not $picked.Count) { Say 'Nothing picked.' Yellow; return }
-        $sets = @($picked | ForEach-Object { $realism[$_] })
+        $sets = @(Resolve-Have @($picked | ForEach-Object { $realism[$_] })); if (-not $sets.Count) { return }
         if (($sets | Where-Object { $_.Name -eq 'Siren cutoff' }) -and -not (Test-Game 'ELS.asi')) { throw 'Siren cutoff needs ELS. Run Set up everything first.' }
         $eup = @($sets | Where-Object { $_.NeedsPackage })
         if ($eup.Count -and -not (Test-Done $limits.Name)) { Get-Set $limits; Install-Set $limits @{ KeepIni = $true } }
@@ -880,8 +972,30 @@ try {
         if ($eup.Count) { Say 'EUP uniforms need a multiplayer character. Press F11 in the game to make one.' Yellow }
         return
     }
+    if ($Stage -eq '16') {
+        Assert-Base
+        $i = Ask-Choice 'Which graphics mod? Only one can be used at a time.' (@($graphics | ForEach-Object { Get-Label $_ }) + 'Cancel')
+        if ($i -ge $graphics.Count) { return }
+        $g = $graphics[$i]; if (-not @(Resolve-Have @($g)).Count) { return }
+        foreach ($o in $graphics | Where-Object { $_.Name -ne $g.Name -and (Test-Have $_) }) {
+            if (-not (Ask-YesNo "$($o.Name) has to come out first. Remove it?")) { Say 'Nothing was changed.'; return }
+            Remove-Set $o; if (Test-Have $o) { return }
+        }
+        Get-Set $g
+        if ($g.Name -eq 'NaturalVision') { Say "`nThis one is large, so unpacking can take several minutes." Yellow }
+        Install-SetPlus $g
+        if (-not (Test-Done $g.Name)) { return }
+        Say "`nIn the game's graphics settings, use DirectX 11 and turn MSAA off." Yellow
+        if ($g.Name -eq 'NaturalVision') {
+            if (-not ((Test-Game 'dxgi.dll') -or (Test-Game 'd3d11.dll'))) { Say 'Its ReShade files were not recognized, so copy them from the ReShade folder in the download to beside GTA5.exe yourself. RTX and DLSS need them.' Yellow }
+            Say 'RTX lighting and DLSS are in the NVE ReShade Graphics menu in the game. RTX needs an RTX 20 series card or newer.' Yellow
+            Say 'Play LSPDFR may not start with it. If so: start GTA V from Steam, wait for its main menu, open RAGEPluginHook.exe, and pick Story Mode once it has loaded.' Yellow
+        }
+        return
+    }
     if ($Stage -eq '7') {
         Assert-Base; $minimap.NeedsPackage = $true
+        if (-not @(Resolve-Have @($minimap)).Count) { return }
         if (-not (Test-Done $minimap.Name)) { Get-Set $minimap }
         Install-SetPlus $minimap
         Say "`nIf the map flickers or zooms by itself while driving, press Z to turn on RadarZoom." Yellow
@@ -889,6 +1003,7 @@ try {
     }
     if ($Stage -eq '8') {
         Assert-Base
+        if (-not @(Resolve-Have @($location)).Count) { return }
         if (-not (Test-Done $location.Name)) { Get-Set $location }
         Install-SetPlus $location
         if (Test-Done $minimap.Name) { Say "`nIts postal numbers do not match the street-name map, so turn postals off in SimpleHUD.ini." Yellow }
@@ -896,6 +1011,7 @@ try {
     }
     if ($Stage -eq '9') {
         Assert-Base; $forest.NeedsPackage = $true
+        if (-not @(Resolve-Have @($forest)).Count) { return }
         if (-not (Test-Done $limits.Name)) { Get-Set $limits; Install-Set $limits @{ KeepIni = $true } }
         if (-not (Test-Done $forest.Name)) { Get-Set $forest }
         Install-SetPlus $forest; return

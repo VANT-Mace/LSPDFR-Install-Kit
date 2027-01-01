@@ -41,6 +41,8 @@ EXTRAS (ADD ONE AT A TIME, PLAY A SHIFT AFTER EACH)
   Realism add-ons     Riskier Traffic Stops, Spotlight, siren cutoff, Deadly
                       Weapons, Immersive Ambient Events and EUP uniforms.
                       Tick the ones you want. EUP goes in through OpenIV.
+  Graphics mod        VisualV, or NaturalVision Evolved with RTX lighting and
+                      DLSS. One at a time. Both go in through OpenIV.
 
 AI VOICE DISPATCH (OPTIONAL)
   After LSPDFR works, click AIDispatch or BlueLine Realism.
@@ -64,6 +66,12 @@ CONTROLS
 CHECK AND REPAIR
   Looks for missing or wrong files in what is installed, then fixes them.
   Works with a new copy of this kit on an older install.
+
+REMOVING A MOD
+  Click the button of a mod you already have and choose Remove. Files it shares
+  with other mods stay. Map, forest, uniform and graphics mods also change game
+  files, so the one you added last has to come out first. LSPDFR itself and the
+  car packs come out with Undo everything.
 
 UPDATING YOUR MODS
   Check for mod updates looks up the newest version of what you have. Click the
