@@ -38,8 +38,8 @@ EXTRAS (ADD ONE AT A TIME, PLAY A SHIFT AFTER EACH)
                       Its postal numbers differ from the map's, so with both
                       installed, turn postals off in SimpleHUD.ini.
   Forest map          Thicker woods. Also through OpenIV.
-  Realism add-ons     Riskier Traffic Stops, Spotlight, siren cutoff, Deadly
-                      Weapons, Immersive Ambient Events and EUP uniforms.
+  Realism add-ons     Riskier Traffic Stops, Spotlight, Deadly Weapons,
+                      Immersive Ambient Events and EUP uniforms.
                       Tick the ones you want. EUP goes in through OpenIV.
   Other vehicles      A box with every car pack: ones the kit can get, ones
                       you put in the Cars folder, and ones you have. Tick one
@@ -52,6 +52,9 @@ EXTRAS (ADD ONE AT A TIME, PLAY A SHIFT AFTER EACH)
                       cars on the road. One at a time, through OpenIV. Also
                       adds Add-On Vehicle Spawner (F5 in the game), because
                       online cars vanish in story mode without it.
+  Change time of day  Menyoo, a trainer. Its Time Options jump to night, noon
+                      or any hour, and can stop the clock. The kit picks a
+                      free key for it and tells you which.
 
 AI VOICE DISPATCH (OPTIONAL)
   After LSPDFR works, click AIDispatch or BlueLine Realism.

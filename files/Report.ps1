@@ -76,7 +76,7 @@ try {
 
 Add-Log 'Setup kit log' (Join-Path $KitRoot 'setup.log')
 if ($ok) {
-    foreach ($n in 'RagePluginHook.log', 'ScriptHookV.log', 'ScriptHookVDotNet.log', 'asiloader.log', 'ELS.log', 'OpenIV.log', 'PackfileLimitAdjuster.log', 'SimpleHUD.log', 'AddonSpawner\AddonSpawner.log') { Add-Log $n (Join-Path $GamePath $n) }
+    foreach ($n in 'RagePluginHook.log', 'ScriptHookV.log', 'ScriptHookVDotNet.log', 'asiloader.log', 'ELS.log', 'OpenIV.log', 'PackfileLimitAdjuster.log', 'SimpleHUD.log', 'AddonSpawner\AddonSpawner.log', 'menyooLog.txt') { Add-Log $n (Join-Path $GamePath $n) }
     # Logs written by plugins, newest first
     $lp = Join-Path $GamePath 'plugins'
     if (Test-Path -LiteralPath $lp) {
