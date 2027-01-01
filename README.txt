@@ -41,6 +41,9 @@ EXTRAS (ADD ONE AT A TIME, PLAY A SHIFT AFTER EACH)
   Realism add-ons     Riskier Traffic Stops, Spotlight, siren cutoff, Deadly
                       Weapons, Immersive Ambient Events and EUP uniforms.
                       Tick the ones you want. EUP goes in through OpenIV.
+  Other vehicles      A box with every car pack: ones the kit can get, ones
+                      you put in the Cars folder, and ones you have. Tick one
+                      to add it, or an installed one to remove it.
   Graphics mod        VisualV, or NaturalVision Evolved with RTX lighting and
                       DLSS. One at a time. Both go in through OpenIV.
   Traffic cars        Los Angeles Traffic or Traffic Variety: more kinds of
@@ -74,8 +77,9 @@ CHECK AND REPAIR
 REMOVING A MOD
   Click the button of a mod you already have and choose Remove. Files it shares
   with other mods stay. Map, forest, uniform, graphics and traffic car mods also
-  change game files, so the one you added last has to come out first. LSPDFR itself and the
-  car packs come out with Undo everything.
+  change game files, so the one you added last has to come out first. Car packs come out
+  one at a time under Other vehicles. LSPDFR itself comes out with Undo
+  everything.
 
 UPDATING YOUR MODS
   Check for mod updates looks up the newest version of what you have. Click the

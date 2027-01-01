@@ -8,7 +8,7 @@ using System.Text;
 using System.Windows.Forms;
 
 [assembly: System.Reflection.AssemblyTitle("LSPDFR Setup Kit")]
-[assembly: System.Reflection.AssemblyVersion("0.3.1.0")]
+[assembly: System.Reflection.AssemblyVersion("0.4.0.0")]
 
 namespace LspdfrKit
 {
@@ -87,7 +87,7 @@ namespace LspdfrKit
             AddAction(left, "Minimap with street names", "7", "", ref y, false);
             AddAction(left, "Location display (street, county)", "8", "", ref y, false);
             AddAction(left, "Forest map", "9", "", ref y, false);
-            AddAction(left, "Car packs from Cars folder", "3", "", ref y, false);
+            AddAction(left, "Other vehicles", "3", "", ref y, false);
             AddAction(left, "Realism add-ons", "13", "", ref y, false);
             AddAction(left, "Graphics mod (RTX, DLSS)", "16", "", ref y, false);
             AddAction(left, "Traffic cars (more variety)", "17", "", ref y, false);
@@ -371,7 +371,7 @@ namespace LspdfrKit
                     CheckBox c = new CheckBox { Text = a[k], AutoSize = true, ForeColor = Fg, Margin = new Padding(6, 6, 14, 6) };
                     boxes.Add(c); askButtons.Controls.Add(c); askButtons.SetFlowBreak(c, true);
                 }
-                AskButton("Install", delegate
+                AskButton(q.StartsWith("Other vehicles") ? "Continue" : "Install", delegate
                 {
                     List<string> on = new List<string>();
                     for (int k = 0; k < boxes.Count; k++) if (boxes[k].Checked) on.Add(k.ToString());
@@ -401,7 +401,7 @@ namespace LspdfrKit
                 AskButton("Update all", "all", true); AskButton("Not now", "none", false);
             }
             else for (int k = 3; k < a.Length; k++) AskButton(a[k], (k - 3).ToString(), false);
-            askButtons.Height = a[1] == "multi" ? 62 + 33 * (a.Length - 3) : a[1] == "update" ? Math.Min(62 + 42 * ((a.Length - 2) / 2), 272) : 52;
+            askButtons.Height = a[1] == "multi" ? Math.Min(62 + 33 * (a.Length - 3), 326) : a[1] == "update" ? Math.Min(62 + 42 * ((a.Length - 2) / 2), 272) : 52;
             askPanel.Height = askButtons.Height + (a[1] == "update" ? 44 : 64);
             askLabel.Text = q; askPanel.Visible = true; SetState("Needs your answer", Yellow); log.ScrollToCaret();
             if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;

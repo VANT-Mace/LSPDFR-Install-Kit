@@ -79,6 +79,12 @@ $trafficCars = @(
     @{ Name = 'Traffic Variety'; Folder = '23-TrafficVariety'; Label = 'Traffic Variety: the most kinds of cars, also in the countryside'; NeedsPackage = $true
         Files = @{ 'popgroups.ymt' = 'x64\levels\gta5\popgroups.ymt'; 'vehiclemodelsets.meta' = 'common\data\ai\vehiclemodelsets.meta' }; Mods = @($shv, $spawner,
         @{ Name = 'Traffic Variety'; Match = 'traffic.?variety'; Page = 'https://www.gta5-mods.com/misc/popgroups-for-wov-and-gang-of-los-santos-2' }) })
+# Car packs for the Other vehicles box. To offer another one, add a line here. Each has to be an add-on pack.
+$vehicles = @(
+    @{ Name = 'BCSO Mega Pack'; Folder = '24-BCSOMegaPack'; Label = 'BCSO Mega Pack: 22 cars, red, blue and white (1.3 GB)'; Mods = @(
+        @{ Name = 'BCSO Mega Pack'; Match = '(bcso|blaine).*mega'; Page = "$lc/vehiclemodels/52083-els-blaine-county-sheriffs-office-mega-pack-addonrbw/"; Tip = 'This one is 1.3 GB, so it can take a while.'; Minutes = 180 }) },
+    @{ Name = 'Undercover Charger'; Folder = '25-UndercoverCharger'; Label = '2018 Charger undercover/slicktop, with side runners'; Mods = @(
+        @{ Name = 'Undercover Charger'; Match = 'charger.*(slicktop|undercover)'; Page = "$lc/vehiclemodels/47052-els-hybrid-add-on-2018-dodge-charger-slicktopundercover/" }) })
 $voiceFiles = 'grammar.?police|vocal.?dispatch|nexus.?dispatch|dynamic.?dispatch|ai.?dispatch|^blr|blue.?line'
 . (Join-Path $PSScriptRoot 'Common.ps1')
 
@@ -130,7 +136,7 @@ function Get-FromOldKit($m, $dest) {
 function Import-OldKits {
     if (-not @(Get-OldKits).Count) { return }
     $mine = Join-Path $KitRoot 'Downloads'; $got = 0
-    foreach ($set in @($core, $plugins, $lights, $limits, $carset, $traffic, $minimap, $location, $forest) + $callouts + $realism + $graphics + $trafficCars) {
+    foreach ($set in @($core, $plugins, $lights, $limits, $carset, $traffic, $minimap, $location, $forest) + $callouts + $realism + $graphics + $trafficCars + $vehicles) {
         $dest = Join-Path $mine $set.Folder
         foreach ($m in $set.Mods) {
             if (Get-ChildItem -LiteralPath $mine -Recurse -File | Where-Object { $exts -contains $_.Extension -and $_.Name -match $m.Match }) { continue }
@@ -537,11 +543,16 @@ function Wait-OpenIV {
 }
 
 # Builds an OpenIV package that registers the cars and adds a gameconfig, so nothing is edited by hand.
-function New-CarPackage($packs, $config, $out, $extra = @{}, $title = 'cars') {
+function New-CarPackage($packs, $config, $out, $extra = @{}, $title = 'cars', $drop = @()) {
     Add-Type -AssemblyName System.IO.Compression
     $items = ($packs | ForEach-Object { '<add append="Last" xpath="/SMandatoryPacksData/Paths"><Item>dlcpacks:/' + [Security.SecurityElement]::Escape($_) + '/</Item></add>' }) -join "`n        "
     $gc = ''; if ($config) { $gc = '<add source="gameconfig.xml">common\data\gameconfig.xml</add>' }
     $list = "<xml path=`"common\data\dlclist.xml`">`n        $items`n      </xml>"; $about = 'Registers your add-on police cars.'
+    if ($drop.Count) {
+        $about = 'Takes a car pack out again.'
+        $cut = ($drop | ForEach-Object { '<remove xpath="/SMandatoryPacksData/Paths/Item[.=&quot;dlcpacks:/' + [Security.SecurityElement]::Escape($_) + '/&quot;]" />' }) -join "`n        "
+        $list = "<xml path=`"common\data\dlclist.xml`">`n        $cut`n      </xml>"
+    }
     if ($extra.Count) { $about = 'Changes which cars drive around.'; $list = ($extra.Keys | Sort-Object | ForEach-Object { "<add source=`"$(Split-Path $_ -Leaf)`">$_</add>" }) -join "`n      " }
     $xml = @"
 <?xml version="1.0" encoding="UTF-8"?>
@@ -666,7 +677,7 @@ function Restore-Progress {
     if ((Test-Game 'plugins/LSPD First Response.dll')) { Set-Done $core.Name }
     if ((Test-Game 'plugins/LSPDFR/PolicingRedefined.dll') -and (Test-Game 'plugins/LSPDFR/MDTPro.dll') -and (Test-Game 'plugins/LSPDFR/UnitedCallouts.dll')) { Set-Done $plugins.Name }
     if ((Test-Game 'ELS.asi') -and (Test-Game 'ScriptHookV.dll')) { Set-Done $lights.Name }
-    foreach ($k in Get-AddedPacks) { Set-Done "pack:$($k.Name)"; if ($k.Name -match 'bcso') { Set-Done $carset.Name } }
+    foreach ($k in Get-AddedPacks) { Set-Done "pack:$($k.Name)"; if ($k.Name -match 'bcso rz') { Set-Done $carset.Name } }
 }
 
 # Policing Redefined and MDT Pro keep a copy in plugins\LSPDFR; some mods only look beside the game
@@ -724,7 +735,7 @@ $modFile = @{ 'LSPD First Response' = 'plugins/LSPD First Response.dll'; 'MDT Pr
     'Deadly Weapons' = 'plugins/LSPDFR/DeadlyWeapons.dll'; 'Immersive Ambient Events' = 'plugins/LSPDFR/ImmersiveAmbientEvents.dll'; 'EUP Menu' = 'plugins/EUPMenu.dll'
     'ScriptHookV' = 'ScriptHookV.dll'; 'HeapAdjuster' = 'HeapAdjuster.asi'; 'Packfile Limit Adjuster' = 'PackfileLimitAdjuster.asi'; 'Add-On Vehicle Spawner' = 'AddonSpawner.asi' }
 # These go in through OpenIV or need care, so the kit only tells you about them
-$byHand = 'ELS', 'BCSO car pack', 'EUP Law and Order', 'Street name and postal map', 'Forests of San Andreas', 'BlueLine Realism'
+$byHand = @($vehicles | ForEach-Object { $_.Name }) + 'ELS', 'BCSO car pack', 'EUP Law and Order', 'Street name and postal map', 'Forests of San Andreas', 'BlueLine Realism'
 $versionFile = Join-Path $KitRoot 'versions.txt'
 
 function Get-Numbers($t) {
@@ -763,7 +774,7 @@ function Get-LatestVersion($m) {
 
 function Get-InstalledMods {
     $seen = @{}
-    foreach ($set in @($core, $plugins, $lights, $limits, $carset, $traffic, $minimap, $location, $forest) + $callouts + $voice + $realism + $graphics + $trafficCars) {
+    foreach ($set in @($core, $plugins, $lights, $limits, $carset, $traffic, $minimap, $location, $forest) + $callouts + $voice + $realism + $graphics + $trafficCars + $vehicles) {
         foreach ($m in $set.Mods) {
             if ($seen[$m.Name] -or $m.Tag) { continue }   # a fixed version is chosen on purpose
             $on = if ($modFile[$m.Name]) { Test-Game $modFile[$m.Name] } else { Test-Done $set.Name }
@@ -824,9 +835,11 @@ function Assert-Closed {
     if (Get-Process -Name 'GTA5', 'RAGEPluginHook' -ErrorAction SilentlyContinue) { throw 'Close GTA V first, then run this again.' }
 }
 
-function Add-PackCars {
-    $names = @(); foreach ($k in Get-AddedPacks) { $names += @(Get-NewCars @(& $installer -CarNames $k.File)) }
-    if (-not $names.Count) { return }
+function Add-PackCars($more = @()) {
+    # Every installed pack, because the lists start over from the original each time
+    $names = @($more); foreach ($k in Get-AddedPacks) { $names += @(Get-NewCars @(& $installer -CarNames $k.File)) }
+    $names = @($names | Select-Object -Unique)
+    if (-not $names.Count) { Invoke-Installer @{ ResetGarage = $true }; return }
     Invoke-Installer @{ Garage = @($names | Select-Object -Unique); ResetGarage = $true }
     Say "Cars: $($names -join ', ')"
 }
@@ -859,7 +872,7 @@ function Repair-Install {
         if ($todo -contains 'json') { Copy-Json }
         if ($todo -contains 'garage') {
             Add-PackCars
-            if ((Test-Game 'ELS.asi') -and (Get-AddedPacks | Where-Object { $_.Name -match 'bcso' })) {
+            if ((Test-Game 'ELS.asi') -and (Get-AddedPacks | Where-Object { $_.Name -match 'bcso rz' })) {
                 Say "`nMatching the emergency lights to those cars..." Cyan
                 Get-Set $carset
                 Invoke-Installer @{ Cars = $true; LightsOnly = $true; Source = (Join-Path (Join-Path $KitRoot 'Downloads') $carset.Folder); Yes = $true }
@@ -873,11 +886,12 @@ function Repair-Install {
     Say "One thing to check yourself: hold Shift while starting Play LSPDFR, open the Plugins tab, and choose to load all plugins on startup."
 }
 
-function Install-Cars($source, $label, $garage = $true) {
+function Install-Cars($source, $label, $garage = $true, $only = '') {
     if ($label -and (Test-Done $label)) { Say "`n${label}: already installed" Green; return }
     Wait-OpenIV
     Say "`n=== Installing: police cars ===" Cyan
-    Invoke-Installer @{ Cars = $true; Source = $source; Yes = $true }
+    $script:lastPacks = @(); $o = @{ Cars = $true; Source = $source; Yes = $true }; if ($only) { $o.Only = '^' + [regex]::Escape($only) + '$' }
+    Invoke-Installer $o
     $r = Get-Content -LiteralPath (Join-Path $KitRoot 'cars-result.json') -Raw | ConvertFrom-Json
     Remove-Item -LiteralPath (Join-Path $KitRoot 'cars-result.json')
     $packs = @($r.Packs | Where-Object { $_ -and -not (Test-Done "pack:$_") })
@@ -898,12 +912,71 @@ function Install-Cars($source, $label, $garage = $true) {
         }
         $packs | ForEach-Object { Set-Done "pack:$_" }
     }
+    $script:lastPacks = @($r.Packs | Where-Object { $_ })
     if ($label) { Set-Done $label }
     if (-not $garage) { return }
     $models = @(Get-NewCars @($r.Models))
     if ($models.Count) {
-        try { Invoke-Installer @{ Garage = $models; ResetGarage = $true }; Say "Cars: $($models -join ', ')" } catch { Say 'The cars are installed, but you will need to add them to the LSPDFR garage yourself.' Yellow }
+        try { Add-PackCars $models } catch { Say 'The cars are installed, but you will need to add them to the LSPDFR garage yourself.' Yellow }
     } elseif (@($r.Models).Count) { Say 'These cars replace the normal police cars, so they show up as those.' Green } else { Say 'This pack hides its car names, so add them to the LSPDFR garage yourself.' Yellow }
+}
+
+# Which pack folders each download brought: from:<name>|<folder>|<folder>
+function Get-PackSources($added) {
+    $h = @{}; if (-not (Test-Path -LiteralPath $script:progress)) { return $h }
+    foreach ($l in Get-Content -LiteralPath $script:progress | Where-Object { $_ -like 'from:*' }) {
+        $p = $l.Substring(5) -split '\|'; $there = @($p | Select-Object -Skip 1 | Where-Object { $_ -and $added -contains $_ })
+        if ($there.Count) { $h[$p[0]] = $there }
+    }
+    return $h
+}
+
+# Takes one car pack out: its entry in the game's list, its files, its lights and its garage entries
+function Remove-Pack($folders, $name) {
+    if (-not (Ask-YesNo "Remove $name? If it was the last thing you added, anything you changed in the same game files yourself since then goes too.")) { Say 'Left as it was.'; return }
+    Say "`n=== Removing: $name ===" Cyan
+    $there = { @(Get-AddedPacks | Where-Object { $folders -contains $_.Name }) }
+    $cars = @(& $there | ForEach-Object { & $installer -CarNames $_.File }); $kept = @(Get-AddedPacks | Where-Object { $folders -notcontains $_.Name } | ForEach-Object { & $installer -CarNames $_.File })
+    # If nothing came after it, the game files from before it go back. The second name keeps it from matching older installs that have no name.
+    $global:LASTEXITCODE = 0; & $installer @pass -Packages @("Car pack $($folders -join ', ')") -PackageRels @('mods/update/update.rpf|made by the kit') -Quiet
+    if ($LASTEXITCODE -eq 1) { throw 'That step did not finish. Fix the message above, then run this again.' }
+    $left = @(& $there)
+    if ($left.Count) {
+        # Otherwise only its own entry comes out, so what came after it stays
+        $tmp = New-TempFolder
+        try { $oiv = Join-Path $tmp 'Kit - Remove car pack.oiv'; New-CarPackage @() $null $oiv @{} 'car pack removal' @($left | ForEach-Object { $_.Name }); Install-Oiv $oiv } finally { Remove-TempFolder $tmp }
+        $lights = [IO.Path]::Combine($pass.GamePath, 'ELS', 'pack_default')
+        $also = @($left | ForEach-Object { [IO.Path]::Combine('mods', 'update', 'x64', 'dlcpacks', $_.Name, 'dlc.rpf') })
+        if (Test-Path -LiteralPath $lights) { $also += @(Get-ChildItem -LiteralPath $lights -File -Filter '*.xml' | Where-Object { $cars -contains $_.BaseName -and $kept -notcontains $_.BaseName } | ForEach-Object { [IO.Path]::Combine('ELS', 'pack_default', $_.Name) }) }
+        Invoke-Installer @{ RemoveFiles = $true; RemovePack = $true; Only = '(?!)'; Also = $also }
+        if (@(& $there).Count) { throw "$name could not be taken out completely. Make a log file so this can be fixed." }
+    }
+    foreach ($f in $folders) { Clear-Done "pack:$f"; if ($f -match 'bcso rz') { Clear-Done $carset.Name } }
+    Clear-Done $name
+    if (Test-Path -LiteralPath $script:progress) { [IO.File]::WriteAllLines($script:progress, [string[]]@(Get-Content -LiteralPath $script:progress | Where-Object { -not $_.StartsWith("from:$name|") })) }
+    Add-PackCars
+    Say "$name is removed." Green
+}
+
+# One box for every car pack: the ones the kit knows, the ones in the Cars folder, and the ones already installed
+function Select-Vehicles {
+    $added = @(Get-AddedPacks | ForEach-Object { $_.Name }); $from = Get-PackSources $added; $known = @($from.Values | ForEach-Object { $_ }); $list = @()
+    foreach ($v in $vehicles) { $list += @{ Name = $v.Name; Text = $v.Label; Set = $v; Folders = $from[$v.Name] } }
+    foreach ($f in Get-Archives (Join-Path $KitRoot 'Cars')) { $list += @{ Name = $f.Name; Text = "$($f.BaseName)  (in your Cars folder)"; File = $f.Name; Folders = $from[$f.Name] } }
+    foreach ($a in $added | Where-Object { $known -notcontains $_ }) { $list += @{ Name = $a; Text = $a; Folders = @($a) } }
+    $pick = @(Ask-Many 'Other vehicles. Tick one to add it, or an installed one to remove it. Anything you put in the Cars folder shows up here too.' @($list | ForEach-Object { "$($_.Text)$(if ($_.Folders) { '  (installed)' })" }))
+    if (-not $pick.Count) { Say 'Nothing picked.' Yellow; return }
+    $pick = @($pick | ForEach-Object { $list[$_] })
+    foreach ($x in $pick | Where-Object { $_.Folders }) { Remove-Pack @($x.Folders) $x.Name }
+    $new = @($pick | Where-Object { -not $_.Folders }); if (-not $new.Count) { return }
+    if (-not (Test-Done $limits.Name)) { Get-Set $limits; Install-Set $limits @{ KeepIni = $true } }
+    foreach ($x in $new | Where-Object { $_.Set }) { Get-Set $x.Set }
+    foreach ($x in $new) {
+        Say "`n$($x.Name)" Cyan
+        if ($x.Set) { Install-Cars (Join-Path (Join-Path $KitRoot 'Downloads') $x.Set.Folder) '' } else { Install-Cars (Join-Path $KitRoot 'Cars') '' $true $x.File }
+        if ($script:lastPacks.Count) { Set-Done "from:$($x.Name)|$($script:lastPacks -join '|')"; if ($x.Set) { Set-Done $x.Name } }
+    }
+    Say "`nThe new cars are in the sheriff garage. Play for a bit before adding another pack, so you know this one works." Yellow
 }
 
 function Set-Graphics {
@@ -932,7 +1005,7 @@ try {
         Say "LSPDFR SETUP KIT`n" Cyan
         Say '  1  Set up everything: LSPDFR, plugins, CAD, lighting, police cars'
         Say '  2  LSPDFR, plugins and CAD only'
-        Say '  3  Add more car packs from the Cars folder'
+        Say '  3  Other vehicles: add or remove car packs'
         Say '  4  Add Real Traffic AI'
         Say '  5  Add AI voice dispatch: AIDispatch or BlueLine Realism'
         Say '  6  Add callout packs'
@@ -984,7 +1057,7 @@ try {
     if ($Stage -eq '14') { Restore-Progress; Update-Mods; return }
     if ($Stage -eq '12') { Repair-Install; return }
     Restore-Progress
-    if ($Stage -eq '3') { Import-OldCars; if (-not (Test-Done $limits.Name)) { Get-Set $limits; Install-Set $limits @{ KeepIni = $true } }; Install-Cars (Join-Path $KitRoot 'Cars') ''; return }
+    if ($Stage -eq '3') { Import-OldCars; Select-Vehicles; return }
     if ($Stage -eq '4') { if (@(Resolve-Have @($traffic)).Count) { Get-Set $traffic; Install-Set $traffic }; return }
 
     if ($Stage -eq '5') {
