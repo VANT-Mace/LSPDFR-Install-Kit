@@ -8,7 +8,7 @@ using System.Text;
 using System.Windows.Forms;
 
 [assembly: System.Reflection.AssemblyTitle("LSPDFR Setup Kit")]
-[assembly: System.Reflection.AssemblyVersion("0.4.7.0")]
+[assembly: System.Reflection.AssemblyVersion("0.4.8.0")]
 
 namespace LspdfrKit
 {
@@ -60,7 +60,7 @@ namespace LspdfrKit
             Text = "LSPDFR Setup Kit";
             BackColor = Bg; ForeColor = Fg;
             Font = new Font("Segoe UI", 9.5f);
-            ClientSize = new Size(1060, 903); MinimumSize = new Size(1000, 640);
+            ClientSize = new Size(1060, 903); MinimumSize = new Size(1000, 700);
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
             StartPosition = FormStartPosition.CenterScreen;
             Build();
@@ -134,7 +134,7 @@ namespace LspdfrKit
             bottom.Controls.AddRange(new Control[] { stateLabel, bar, buttons });
 
             // Top: game folder and checkmarks
-            Panel top = new Panel { Dock = DockStyle.Top, Size = new Size(774, 268), BackColor = Bg };
+            Panel top = new Panel { Dock = DockStyle.Top, Size = new Size(774, 332), BackColor = Bg };
             top.Controls.Add(new Label { Text = "GTA V folder", ForeColor = Dim, Location = new Point(18, 16), Size = new Size(92, 20) });
             pathLabel.Location = new Point(112, 16); pathLabel.Size = new Size(top.Width - 230, 20); pathLabel.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right; pathLabel.AutoEllipsis = true; pathLabel.Text = "Looking for it...";
             change = MakeButton("Change", Card); change.Size = new Size(84, 28); change.Location = new Point(top.Width - 100, 11); change.Anchor = AnchorStyles.Top | AnchorStyles.Right;
@@ -150,10 +150,11 @@ namespace LspdfrKit
             moveDown.Click += delegate { menu.Items[2].Enabled = DownloadsFolder != ""; menu.Show(moveDown, new Point(0, moveDown.Height)); };
             top.Controls.Add(downLabel); top.Controls.Add(moveDown);
             string[] names = { "LSPDFR", "Policing Redefined", "MDT Pro (CAD)", "UnitedCallouts", "ELS lighting", "Police cars", "Extra callouts", "Street-name map", "Location display", "Forest map", "Real Traffic AI", "AI dispatch",
-                "Risky stops", "Spotlight", "Trainer", "Deadly Weapons", "Ambient events", "EUP uniforms", "Graphics mod", "Traffic cars", "Realistic driving", "Gas", "Seatbelt", "Blinkers", "Speedometer" };
-            TableLayoutPanel grid = new TableLayoutPanel { Location = new Point(14, 84), Size = new Size(top.Width - 30, 172), Anchor = pathLabel.Anchor, ColumnCount = 5, RowCount = 5, BackColor = Card, Padding = new Padding(8, 6, 8, 6) };
+                "Risky stops", "Spotlight", "Trainer", "Deadly Weapons", "Ambient events", "EUP uniforms", "Graphics mod", "Traffic cars", "Realistic driving", "Gas", "Seatbelt", "Blinkers", "Speedometer",
+                "Smart Pursuit", "MTFO", "Legacy Radar", "Keep Door Open", "Better Euphoria", "Radio chatter", "Weapon sounds", "Siren sounds" };
+            TableLayoutPanel grid = new TableLayoutPanel { Location = new Point(14, 84), Size = new Size(top.Width - 30, 236), Anchor = pathLabel.Anchor, ColumnCount = 5, RowCount = 7, BackColor = Card, Padding = new Padding(8, 6, 8, 6) };
             for (int i = 0; i < 5; i++) grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20f));
-            for (int i = 0; i < 5; i++) grid.RowStyles.Add(new RowStyle(SizeType.Percent, 20f));
+            for (int i = 0; i < 7; i++) grid.RowStyles.Add(new RowStyle(SizeType.Percent, 100f / 7));
             for (int i = 0; i < names.Length; i++)
             {
                 Label l = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, ForeColor = Dim, Text = "\u25CB  " + names[i], AutoEllipsis = true };
@@ -307,7 +308,7 @@ namespace LspdfrKit
             Mark("Police cars", cars, null);
             string done = "";
             try { string prog = Path.Combine(kit, "progress.txt"); if (File.Exists(prog)) done = "\n" + File.ReadAllText(prog).Replace("\r", ""); } catch { }
-            Mark("Extra callouts", Has("plugins", "LSPDFR", "SuperCallouts.dll") || Has("plugins", "LSPDFR", "MCCallouts.dll") || Has("plugins", "LSPDFR", "TACSIMS Casual Callouts.dll"), null);
+            Mark("Extra callouts", Has("plugins", "LSPDFR", "SuperCallouts.dll") || Has("plugins", "LSPDFR", "MCCallouts.dll") || Has("plugins", "LSPDFR", "TACSIMS Casual Callouts.dll") || Any(Path.Combine("plugins", "LSPDFR"), "Chill*LS*.dll") || Any(Path.Combine("plugins", "LSPDFR"), "Kuchera*.dll"), null);
             Mark("Street-name map", game != "" && done.Contains("\nStreet-name map\n"), null);
             Mark("Location display", Has("SimpleHUD.asi"), null);
             Mark("Forest map", game != "" && done.Contains("\nForest map\n"), null);
@@ -327,6 +328,12 @@ namespace LspdfrKit
             Mark("Seatbelt", Has("plugins", "Seatbelt.dll"), null);
             Mark("Blinkers", Has("plugins", "TurnSignalV.dll"), null);
             Mark("Speedometer", Any("plugins", "*Speedometer*.dll"), null);
+            string lsp = Path.Combine("plugins", "LSPDFR");
+            Mark("Smart Pursuit", Any(lsp, "*SmartPursuit*.dll"), null);
+            Mark("MTFO", Any(lsp, "MTFO*.dll"), null);
+            Mark("Radio chatter", Any(lsp, "BackgroundRadioChatter.dll"), null);
+            foreach (string[] m in new string[][] { new string[] { "Legacy Radar", "Legacy Radar" }, new string[] { "Keep Door Open", "Keep The Door Open" }, new string[] { "Better Euphoria", "Better Euphoria" }, new string[] { "Weapon sounds", "Weapon sounds" }, new string[] { "Siren sounds", "Siren sounds" } })
+                Mark(m[0], game != "" && done.Contains("\n" + m[1] + "\n"), null);
             Mark("AI dispatch", voice != "", voice);
         }
 
@@ -433,7 +440,7 @@ namespace LspdfrKit
                 AskButton("Update all", "all", true); AskButton("Not now", "none", false);
             }
             else for (int k = 3; k < a.Length; k++) AskButton(a[k], (k - 3).ToString(), false);
-            askButtons.Height = a[1] == "multi" ? Math.Min(62 + 33 * (a.Length - 3), 326) : a[1] == "update" ? Math.Min(62 + 42 * ((a.Length - 2) / 2), 272) : 52;
+            askButtons.Height = a[1] == "multi" ? Math.Min(62 + 33 * (a.Length - 3), Math.Max(326, ClientSize.Height - 480)) : a[1] == "update" ? Math.Min(62 + 42 * ((a.Length - 2) / 2), 272) : 52;
             askPanel.Height = askButtons.Height + (a[1] == "update" ? 44 : 64);
             askLabel.Text = q; askPanel.Visible = true; SetState("Needs your answer", Yellow); log.ScrollToCaret();
             if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;

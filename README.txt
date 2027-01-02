@@ -28,7 +28,8 @@ PLAY
   http://127.0.0.1:9000
 
 EXTRAS (ADD ONE AT A TIME, PLAY A SHIFT AFTER EACH)
-  Callout packs       SuperCallouts, TACSIMS (rural) and MCCallouts.
+  Callout packs       SuperCallouts, TACSIMS (rural), MCCallouts, ChillLS
+                      and Kuchera.
                       MCCallouts also needs helper mods; the kit adds them.
                       Press Insert once in-game so its interiors load.
   Minimap             Street names and postal numbers on the map. If it
@@ -40,8 +41,11 @@ EXTRAS (ADD ONE AT A TIME, PLAY A SHIFT AFTER EACH)
   Forest map          Thicker woods. Also through OpenIV.
   Realism add-ons     Riskier Traffic Stops, Spotlight, Deadly Weapons,
                       Immersive Ambient Events, gas, seatbelt, blinkers,
-                      a speedometer and EUP uniforms.
-                      Tick the ones you want. EUP goes in through OpenIV.
+                      a speedometer, Smart Pursuit, MTFO (traffic moves over),
+                      Legacy Radar, Keep The Door Open, radio chatter, Better
+                      Euphoria, weapon sounds, siren sounds and EUP uniforms.
+                      Tick the ones you want. Euphoria, the weapon and siren
+                      sounds and EUP go in through OpenIV.
   Other vehicles      A box with every car pack: ones the kit can get, ones
                       you put in the Cars folder, and ones you have. Tick one
                       to add it, or an installed one to remove it.

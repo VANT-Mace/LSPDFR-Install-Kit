@@ -5,7 +5,7 @@ $ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'
 try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch {}
 $lc = 'https://www.lcpdfr.com/downloads/gta5mods'
 $core = @{ Name = 'LSPDFR'; Folder = '1-LSPDFR'; Mods = @(
-    @{ Name = 'LSPD First Response'; Match = '^(?!.*(kit|log|keys)).*(lspdfr|lspd.?first)'; Page = "$lc/g17media/7792-lspd-first-response/"; Tip = 'Choose LEGACY, MANUAL INSTALL.' }) }
+    @{ Name = 'LSPD First Response'; Match = '^(?!.*(kit|log|keys|pursuit|radar|callouts|chatter|door|siren|sound|mtfo)).*(lspdfr|lspd.?first)'; Page = "$lc/g17media/7792-lspd-first-response/"; Tip = 'Choose LEGACY, MANUAL INSTALL.' }) }
 $plugins = @{ Name = 'Plugins and CAD'; Folder = '2-Plugins'; Mods = @(
     @{ Name = 'LemonUI'; Match = 'lemonui'; Repo = 'LemonUIbyLemon/LemonUI'; Tag = 'v2.2'; Page = 'https://github.com/LemonUIbyLemon/LemonUI/releases/tag/v2.2' },
     @{ Name = 'MDT Pro (CAD)'; Match = 'mdt.?pro'; Repo = 'stocky789/MDT-Pro'; Page = 'https://github.com/stocky789/MDT-Pro/releases/latest' },
@@ -34,7 +34,11 @@ $callouts = @(
         @{ Name = 'TACSIMS Casual Callouts'; Match = 'tacsims|casual.?callouts'; Page = "$lc/scripts/51062-tacsims-casual-callouts/" }) },
     @{ Name = 'MCCallouts'; Folder = '10-MCCallouts'; Label = 'MCCallouts (longer calls, also installs helper mods)'; Mods = @($shv, $shvdn, $plugins.Mods[0],
         @{ Name = 'Enable All Interiors'; Match = 'enable.?all.?int'; Page = 'https://www.gta5-mods.com/scripts/enable-all-interiors-wip' },
-        @{ Name = 'MCCallouts'; Match = 'mc.?callouts'; Page = "$lc/scripts/47079-mccallouts/" }) })
+        @{ Name = 'MCCallouts'; Match = 'mc.?callouts'; Page = "$lc/scripts/47079-mccallouts/" }) },
+    @{ Name = 'ChillLS Callouts'; Folder = '40-ChillLS'; Label = 'ChillLS Callouts (52 calls, each with several outcomes)'; Dll = 'Chill*LS*.dll'; Mods = @(
+        @{ Name = 'ChillLS Callouts'; Match = 'chill.?ls'; Page = "$lc/scripts/54569-chilllscallouts/" }) },
+    @{ Name = 'Kuchera Callouts'; Folder = '41-Kuchera'; Label = 'Kuchera Callouts (everyday calls, areas to search)'; Dll = 'Kuchera*.dll'; Mods = @(
+        @{ Name = 'Kuchera Callouts'; Match = 'kuchera'; Page = "$lc/scripts/43310-kuchera-callouts/" }) })
 $minimap = @{ Name = 'Street-name map'; Folder = '11-Minimap'; Mods = @($shv, $shvdn,
     @{ Name = 'RadarZoom'; Match = 'radar.?zoom'; Page = 'https://www.gta5-mods.com/scripts/radar-zoom-net' },
     @{ Name = 'Callout Interface'; Match = 'callout.?interface'; Page = "$lc/scripts/37828-callout-interface/" },
@@ -68,9 +72,25 @@ $realism = @(
         @{ Name = 'TurnSignalV'; Match = 'turn.?signal' ; Page = "$lc/scripts/55664-turnsignalv/" }) },
     @{ Name = 'Speedometer'; Folder = '30-Speedometer'; Label = 'Speedometer (MPH on screen)'; Ini = 'Simple Speedometer*.ini'; Mods = @(
         @{ Name = 'Simple Speedometer'; Match = 'speedometer'; Page = "$lc/scripts/50701-simple-speedometer-in-kmh-and-mph/" }) },
+    @{ Name = 'Smart Pursuit'; Folder = '32-SmartPursuit'; Label = 'Smart Pursuit (better chases and PITs)'; Mods = @(
+        @{ Name = 'Smart Pursuit'; Match = 'smart.?pursuit'; Page = "$lc/scripts/55956-lspdfr-smart-pursuit-beta-12/" }) },
+    @{ Name = 'MTFO'; Folder = '33-MTFO'; Label = 'MTFO (traffic moves over for your siren)'; Mods = @(
+        @{ Name = 'MTFO'; Match = 'mtfo|move.?the.?f'; Page = "$lc/scripts/47768-mtfo-move-the-f-over/"; Tip = 'Use the normal download, not LML.' }) },
+    @{ Name = 'Legacy Radar'; Folder = '34-LegacyRadar'; Label = 'Legacy Radar (speed radar and plate reader)'; Mods = @(
+        @{ Name = 'Legacy Radar'; Match = 'legacy.?radar'; Page = "$lc/scripts/53762-legacy-radar-modular-speedalpr-system/" }) },
+    @{ Name = 'Keep The Door Open'; Folder = '35-DoorOpen'; Label = 'Keep The Door Open (tap to leave it open, hold to close it)'; Mods = @(
+        @{ Name = 'Keep The Door Open'; Match = 'door.?open|ktfdo'; Page = "$lc/scripts/54870-keep-the-door-open-revamped/" }) },
+    @{ Name = 'Radio chatter'; Folder = '36-RadioChatter'; Label = 'Radio chatter (other units talking in the background)'; Mods = @(
+        @{ Name = 'Background Radio Chatter'; Match = 'radio.?chatter'; Page = "$lc/scripts/55334-background-radio-chatter/" }) },
+    @{ Name = 'Better Euphoria'; Folder = '37-Euphoria'; Label = 'Better Euphoria (people fall and react like people, OpenIV)'; NeedsPackage = $true; Mods = @(
+        @{ Name = 'Better Euphoria'; Match = 'euphoria'; Page = 'https://www.gta5-mods.com/misc/realistic-euphoria-physics-mod-based-on-next-gen-euphoria-by-iammrmikeman'; Tip = 'Get version 1.3 or newer. Version 1.2 does not install.' }) },
+    @{ Name = 'Weapon sounds'; Folder = '38-WeaponSounds'; Label = 'Weapon sounds (every gun, OpenIV)'; NeedsPackage = $true; Mods = @(
+        @{ Name = 'Realistic Weapon Sounds'; Match = 'weapons?.?sounds?'; Page = 'https://www.nexusmods.com/gta5/mods/1587'; Tip = 'Nexus needs a free account.'; Minutes = 60 }) },
+    @{ Name = 'Siren sounds'; Folder = '39-SirenSounds'; Label = 'Siren sounds (real Whelen, Federal Signal and Code 3, OpenIV)'; NeedsPackage = $true; Mods = @(
+        @{ Name = 'Modern Siren Pack'; Match = 'modern.?siren'; Page = "$lc/audio/14373-modern-siren-pack/"; Tip = 'If it offers two files, get the OIV one. Not LML.'; Minutes = 60 }) },
     @{ Name = 'Uniforms'; Folder = '19-Uniforms'; Label = 'EUP uniforms (1.8 GB, installs through OpenIV)'; NeedsPackage = $true; Mods = @(
         @{ Name = 'EUP Menu'; Match = 'eup.?menu'; Page = "$lc/scripts/13245-eup-menu/" },
-        @{ Name = 'EUP Law and Order'; Match = 'eup(?!.?menu)|law.{0,5}order'; Page = 'https://www.lcpdfr.com/files/file/8151-emergency-uniforms-pack/'; Tip = 'Choose the OIV version, not LML. It is 1.8 GB.'; Minutes = 120 }) })
+        @{ Name = 'EUP Law and Order'; Match = 'eup(?!horia|.?menu)|law.{0,5}order'; Page = 'https://www.lcpdfr.com/files/file/8151-emergency-uniforms-pack/'; Tip = 'Choose the OIV version, not LML. It is 1.8 GB.'; Minutes = 120 }) })
 # Mods the kit used to add and now only takes out. This one froze the game with ELS.
 $retired = @(@{ Name = 'Siren cutoff'; Folder = '16-SirenCutoff'; Mods = @(@{ Name = 'SmartSirenCutout'; Match = 'smart.?siren' }) })
 $graphics = @(
@@ -445,6 +465,17 @@ function Install-SetPlus($set) {
     Set-Done $set.Name
 }
 
+# Some callout packs come as plain files, some as an OpenIV package that holds the same files
+function Install-Callouts($set) {
+    $there = { $set.Dll -and @(Get-ChildItem -LiteralPath (Join-Path $pass.GamePath 'plugins') -Recurse -File -Filter $set.Dll -ErrorAction SilentlyContinue).Count }
+    $src = Join-Path $Store $set.Folder
+    if (-not $set.Dll -or (Get-Archives $src).Count) { Install-Set $set @{ KeepIni = $true } }
+    if (-not $set.Dll -or (& $there)) { return }
+    Clear-Done $set.Name; $pk = $set.Clone(); $pk.NeedsPackage = $true
+    Install-SetPlus $pk; Set-Done "oiv:$($set.Name)"
+    if (-not (& $there)) { Say "$($set.Name): its plugin file did not show up in the plugins folder, so its calls may not load. Make a log file after one shift." Yellow }
+}
+
 # ----- mods you already have -----
 # Files that other mods need too, so removing one mod never takes them out
 $keepMods = 'ScriptHookV', 'ScriptHookVDotNet', 'Callout Interface', 'Damage Tracker Framework', 'Packfile Limit Adjuster', 'HeapAdjuster', 'Add-On Vehicle Spawner'
@@ -478,6 +509,9 @@ function Get-PlainName($n) {
         '(?<![a-z])drive.?v(?![a-z])' { return 'Realistic driving' }
         'forest' { return 'Forest map' }
         'street|postal|priest' { return 'Minimap with street names' }
+        'euphoria' { return 'Better Euphoria (Realism add-ons)' }
+        'siren' { return 'Siren sounds (Realism add-ons)' }
+        'weapon|gun.?sound' { return 'Weapon sounds (Realism add-ons)' }
         'eup|uniform|law.{0,5}order' { return 'EUP uniforms (Realism add-ons)' }
     }
     return $n
@@ -486,7 +520,7 @@ function Remove-Set($set) {
     Say "`n=== Removing: $($set.Name) ===" Cyan
     $own = @(Get-OwnMods $set); $match = ($own | ForEach-Object { "($($_.Match))" }) -join '|'; $left = $false
     $downloads = $Store
-    if ($set.NeedsPackage) {
+    if ($set.NeedsPackage -or (Test-Done "oiv:$($set.Name)")) {
         $tmp = New-TempFolder
         try {
             foreach ($f in Get-ChildItem -LiteralPath $downloads -Recurse -File | Where-Object { -not $set.Files -and $exts -contains $_.Extension -and $_.Name -match $own[-1].Match }) { if ($f.Extension -eq '.oiv') { Copy-Item -LiteralPath $f.FullName $tmp } else { Expand-Packages $f $tmp } }
@@ -532,7 +566,7 @@ function Remove-Set($set) {
     if ($set.Name -eq $menyoo.Name) { $also += 'menyooLog.txt' }
     if ($set.Name -eq $helper.Name) { $also += @('AddonSpawner.asi') + @(Get-ChildItem -LiteralPath (Join-Path $pass.GamePath 'AddonSpawner') -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName.Substring($pass.GamePath.TrimEnd('\', '/').Length).TrimStart('\', '/') }) }
     Invoke-Installer @{ RemoveFiles = $true; Only = $match; Source = $downloads; Also = $also }
-    Clear-Done $set.Name
+    Clear-Done $set.Name; Clear-Done "oiv:$($set.Name)"
     if (Test-Path -LiteralPath $versionFile) { [IO.File]::WriteAllLines($versionFile, [string[]]@(Get-Content -LiteralPath $versionFile | Where-Object { ($own | ForEach-Object { $_.Name }) -notcontains ($_ -split "`t")[0] })) }
     Say "$($set.Name) is removed.$(if ($retired -notcontains $set) { ' Its download is kept, so you can add it again without downloading.' })" Green
 }
@@ -803,6 +837,7 @@ function Get-Problems {
     if ($big -and (Test-Preload)) { $p += @{ Text = 'LSPDFR loads every police model at the start, which is too much with big car packs'; Fix = 'preload' } }
     if ((Test-Game 'HeapAdjuster.asi') -and (Test-Game 'GTAV.HeapAdjuster.asi')) { $p += @{ Text = 'Two HeapAdjuster files load at once. Only one is needed'; Fix = 'heap' } }
     if ((Test-Game 'plugins/Seatbelt.dll') -and -not (Test-Game 'NAudio.dll')) { $p += @{ Text = 'Seatbelt needs NAudio 2.2.1, or it turns itself off. Copy NAudio.dll and its other NAudio files from the Seatbelt or MCCallouts download to beside GTA5.exe'; Fix = '' } }
+    if ((Test-Game "$lp/BackgroundRadioChatter.dll") -and -not ((Test-Game 'NAudio.dll') -or (Test-Game "$lp/NAudio.dll"))) { $p += @{ Text = 'Radio chatter is missing NAudio.dll. Copy it from its download to beside GTA5.exe'; Fix = '' } }
     if ($packs.Count -and -not (Test-Game 'OpenIV.asi')) { $p += @{ Text = 'The mods folder needs OpenIV.asi: in OpenIV, Tools > ASI Manager'; Fix = '' } }
     if (@(@($trafficCars) + $driving | Where-Object { Test-Done $_.Name }).Count -and -not (Test-Game 'AddonSpawner.asi')) { $p += @{ Text = 'Add-On Vehicle Spawner is missing, so online cars vanish from traffic'; Fix = 'spawner' } }
     $scripts = Join-Path $pass.GamePath 'scripts'
@@ -902,9 +937,10 @@ $modFile = @{ 'LSPD First Response' = 'plugins/LSPD First Response.dll'; 'MDT Pr
     'Deadly Weapons' = 'plugins/LSPDFR/DeadlyWeapons.dll'; 'Immersive Ambient Events' = 'plugins/LSPDFR/ImmersiveAmbientEvents.dll'; 'EUP Menu' = 'plugins/EUPMenu.dll'
     'ScriptHookV' = 'ScriptHookV.dll'; 'HeapAdjuster' = 'HeapAdjuster.asi'; 'Packfile Limit Adjuster' = 'PackfileLimitAdjuster.asi'; 'Add-On Vehicle Spawner' = 'AddonSpawner.asi'; 'Menyoo' = 'Menyoo.asi'
     'InversePower' = 'InversePower.asi'; "XR's Fuel Enhancement" = 'plugins/LSPDFR/XRsFuelEnhancement.dll'
-    'Seatbelt' = 'plugins/Seatbelt.dll'; 'TurnSignalV' = 'plugins/TurnSignalV.dll'; 'Simple Speedometer' = 'plugins/Simple Speedometer 1.4.5.dll'; 'Resource Adjuster' = 'GTAV.ResourceAdjuster.asi' }
+    'Seatbelt' = 'plugins/Seatbelt.dll'; 'TurnSignalV' = 'plugins/TurnSignalV.dll'; 'Simple Speedometer' = 'plugins/Simple Speedometer 1.4.5.dll'; 'Resource Adjuster' = 'GTAV.ResourceAdjuster.asi'
+    'Smart Pursuit' = 'plugins/LSPDFR/SmartPursuit.dll'; 'MTFO' = 'plugins/LSPDFR/MTFO.dll'; 'Background Radio Chatter' = 'plugins/LSPDFR/BackgroundRadioChatter.dll' }
 # These go in through OpenIV or need care, so the kit only tells you about them
-$byHand = @($vehicles | ForEach-Object { $_.Name }) + 'Drive V', 'ELS', 'BCSO car pack', 'EUP Law and Order', 'Street name and postal map', 'Forests of San Andreas', 'BlueLine Realism'
+$byHand = @($vehicles | ForEach-Object { $_.Name }) + 'Drive V', 'ELS', 'BCSO car pack', 'EUP Law and Order', 'Street name and postal map', 'Forests of San Andreas', 'BlueLine Realism', 'Modern Siren Pack'
 $versionFile = Join-Path $KitRoot 'versions.txt'
 
 function Get-Numbers($t) {
@@ -963,7 +999,7 @@ function Update-Mods {
         if (-not (Get-Numbers $x.Latest).Count) { $failed += $m.Name; Write-Log "Version lookup for $($m.Name) returned: $($x.Latest)"; continue }
         $x.Have = if ($have) { $have } else { 'unknown' }
         if (-not $have) { $hand += $x; continue }
-        if (Test-Newer $x.Latest $have) { if ($byHand -contains $m.Name) { $hand += $x } else { $new += $x } }
+        if (Test-Newer $x.Latest $have) { if ($byHand -contains $m.Name -or (Test-Done "oiv:$($x.Set.Name)")) { $hand += $x } else { $new += $x } }
         else { Say "  Up to date  $($m.Name)  $have" Green }
     }
     foreach ($x in $new) { Say "  New         $($x.Mod.Name)  $($x.Have) -> $($x.Latest)" Yellow }
@@ -1345,7 +1381,7 @@ try {
         Say '  10 Undo everything'
         Say '  11 Make a log file for troubleshooting'
         Say '  12 Check and repair'
-        Say "  13 Add realism add-ons: stops, spotlight, weapons, events, gas, seatbelt, blinkers, speedometer, uniforms"
+        Say "  13 Add realism add-ons: stops, spotlight, weapons, events, gas, seatbelt, blinkers, chases, traffic, radar, sounds, uniforms"
         Say "  14 Check for mod updates"
         Say '  15 Update this kit'
         Say '  16 Add a graphics mod'
@@ -1413,7 +1449,7 @@ try {
         if (-not $picked.Count) { Say 'Nothing picked.' Yellow; return }
         $sets = @(Resolve-Have @($picked | ForEach-Object { $callouts[$_] })); if (-not $sets.Count) { return }
         foreach ($s in $sets) { if (-not (Test-Done $s.Name)) { Get-Set $s } }
-        foreach ($s in $sets) { Install-Set $s @{ KeepIni = $true } }
+        foreach ($s in $sets) { Install-Callouts $s }
         if ($sets | Where-Object { $_.Name -eq 'MCCallouts' }) { Set-ReloadKey; Say "`nMCCallouts: once the game has loaded, press Insert so the interiors load." Yellow }
         Say "`nPlay a shift before adding anything else, so you know these work." Cyan; return
     }
@@ -1423,7 +1459,8 @@ try {
         if (-not $picked.Count) { Say 'Nothing picked.' Yellow; return }
         $sets = @(Resolve-Have @($picked | ForEach-Object { $realism[$_] })); if (-not $sets.Count) { return }
         $eup = @($sets | Where-Object { $_.NeedsPackage })
-        if ($eup.Count -and -not (Test-Done $limits.Name)) { Get-Set $limits; Install-Set $limits @{ KeepIni = $true } }
+        $suit = @($eup | Where-Object { $_.Name -eq 'Uniforms' })
+        if ($suit.Count -and -not (Test-Done $limits.Name)) { Get-Set $limits; Install-Set $limits @{ KeepIni = $true } }
         $new = @($sets | Where-Object { $_.Ini -and -not (Find-PluginIni $_.Ini) })
         foreach ($s in $sets) { if (-not (Test-Done $s.Name)) { Get-Set $s } }
         # Riskier Traffic Stops asks for its own settings file to be replaced
@@ -1434,10 +1471,15 @@ try {
         Set-EditorKey
         $left = Get-Problems
         if ($left.Count) { Say "`nStill needs attention. Click Check and repair:" Yellow; $left | ForEach-Object { Say "  - $($_.Text)" Yellow } }
-        Say "`nSpotlight, Seatbelt, Blinkers, Speedometer, EUP Menu and Damage Tracker only run if RAGE loads all plugins on startup: hold Shift while starting Play LSPDFR, then the Plugins tab." Yellow
+        Say "`nSpotlight, Seatbelt, Blinkers, Speedometer, Keep The Door Open, EUP Menu and Damage Tracker only run if RAGE loads all plugins on startup: hold Shift while starting Play LSPDFR, then the Plugins tab." Yellow
         if ($sets | Where-Object { $_.Name -eq 'Spotlight' }) { Say 'Spotlight moves with Numpad 2, 4, 6 and 8, and Callout Interface also uses Numpad 6. Run the Key setup wizard in Edit controls to sort that out.' Yellow }
         if ($sets | Where-Object { $_.Name -eq 'Gas' }) { Say 'Gas: fill up a patrol car early in your first shift, to see how it works and if it charges you.' Yellow }
-        if ($eup.Count) { Say 'EUP uniforms need a multiplayer character. Press F11 in the game to make one.' Yellow }
+        $has = { param($n) @($sets | Where-Object { $_.Name -eq $n }).Count }
+        if (& $has 'Smart Pursuit') { Say 'Smart Pursuit: do not add a second pursuit AI mod. Its README suggests three lines for lspdfr.ini, which the kit leaves alone.' Yellow }
+        if (& $has 'Legacy Radar') { Say 'Legacy Radar: Left Ctrl + I for speed, Right Ctrl + I for plates, Shift + O to move it. It only works in a police car with the siren off.' Yellow }
+        if (& $has 'Keep The Door Open') { Say 'Keep The Door Open: tap F to get out and leave the door open, hold F to close it.' Yellow }
+        if (& $has 'Weapon sounds') { Say 'Weapon sounds are much louder than normal. Start with SFX volume at 50 to 60 percent.' Yellow; if ((Test-Done 'Siren sounds') -and -not (& $has 'Siren sounds')) { Say 'They can change the siren sounds too. If your sirens sound wrong, pick Siren sounds again and choose Install again.' Yellow } }
+        if ($suit.Count) { Say 'EUP uniforms need a multiplayer character. Press F11 in the game to make one.' Yellow }
         return
     }
     if ($Stage -eq '16') {
