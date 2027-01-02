@@ -73,7 +73,7 @@ if ($ok) {
     $packs = [IO.Path]::Combine($GamePath, 'mods', 'update', 'x64', 'dlcpacks')
     if (Test-Path -LiteralPath $packs) {
         Add-Title 'How the added police cars drive'
-        foreach ($d in Get-ChildItem -LiteralPath $packs -Directory | Where-Object { $_.Name -notmatch '^(mp|patchday\d|patch\d|patch2day|spupgrade)|eup|forest' -and (Test-Path -LiteralPath (Join-Path $_.FullName 'dlc.rpf')) }) {
+        foreach ($d in Get-ChildItem -LiteralPath $packs -Directory | Where-Object { $_.Name -notmatch '^(mp|patchday|patch\d|patch2day|spupgrade|nve(_|$)|simplehud$)|eup|forest' -and (Test-Path -LiteralPath (Join-Path $_.FullName 'dlc.rpf')) }) {
             Add-Text "$($d.Name):"
             try {
                 $cars = @(& (Join-Path $PSScriptRoot 'Install-LSPDFR.ps1') -CarHandling (Join-Path $d.FullName 'dlc.rpf'))
@@ -93,6 +93,9 @@ try {
 Add-Log 'Setup kit log' (Join-Path $KitRoot 'setup.log')
 if ($ok) {
     foreach ($n in 'RagePluginHook.log', 'ScriptHookV.log', 'ScriptHookVDotNet.log', 'asiloader.log', 'ELS.log', 'OpenIV.log', 'PackfileLimitAdjuster.log', 'SimpleHUD.log', 'AddonSpawner\AddonSpawner.log', 'menyooLog.txt') { Add-Log $n (Join-Path $GamePath $n) }
+    # Graphics settings, for when the game looks wrong
+    Add-Log 'Game graphics settings' ([IO.Path]::Combine([Environment]::GetFolderPath('MyDocuments'), 'Rockstar Games', 'GTA V', 'settings.xml'))
+    foreach ($n in 'ResourceAdjuster.ini', 'HeapAdjuster.ini', 'ReShade.ini', 'NVE.ini', 'dxgi.log', 'ReShade.log') { if (Test-Path -LiteralPath (Join-Path $GamePath $n)) { Add-Log $n (Join-Path $GamePath $n) } }
     # Logs written by plugins, newest first
     $lp = Join-Path $GamePath 'plugins'
     if (Test-Path -LiteralPath $lp) {
