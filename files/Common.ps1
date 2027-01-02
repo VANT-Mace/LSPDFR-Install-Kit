@@ -7,6 +7,15 @@ if ($script:InWindow) {
     $u8 = New-Object Text.UTF8Encoding $false
     try { [Console]::OutputEncoding = $u8 } catch {}
 }
+# Where downloads are kept and unpacked. downloads.txt holds a folder you picked; without it, things stay in the normal places.
+# Store is the kept downloads, Room is for OpenIV packages.
+$script:FolderFile = Join-Path $KitRoot 'downloads.txt'
+function Set-Store($folder) {
+    $script:Custom = $folder
+    $script:Store = if ($folder) { [IO.Path]::Combine($folder, 'Kit downloads') } else { Join-Path $KitRoot 'Downloads' }
+    $script:Room = if ($folder) { $folder } else { $KitRoot }
+}
+Set-Store $(try { [IO.File]::ReadAllText($script:FolderFile).Trim() } catch { '' })
 # Everything shown is also kept in setup.log, for the log button
 $script:LogFile = Join-Path $KitRoot 'setup.log'
 function Write-Log($t) {
@@ -72,7 +81,8 @@ function Format-Handling($c) {
     return $t
 }
 function New-TempFolder {
-    $d = Join-Path ([IO.Path]::GetTempPath()) ('lk' + [guid]::NewGuid().ToString('N').Substring(0, 6)); New-Item -ItemType Directory $d | Out-Null; return $d
+    $in = if ($Custom -and (Test-Path -LiteralPath $Custom)) { $Custom } else { [IO.Path]::GetTempPath() }
+    $d = Join-Path $in ('lk' + [guid]::NewGuid().ToString('N').Substring(0, 6)); New-Item -ItemType Directory $d | Out-Null; return $d
 }
 # Leftover temp files are never a reason to stop
 function Remove-TempFolder($d) {

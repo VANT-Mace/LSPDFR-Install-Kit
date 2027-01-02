@@ -80,6 +80,13 @@ CONTROLS
   Go on duty once first: some mods only create their key settings then.
   GTA's own controls are still changed in the game's pause menu.
 
+NOT MUCH ROOM ON C:?
+  Click Change beside Downloads and pick a folder on another drive. Downloads
+  you already have move there, and mods are kept and unpacked there from then
+  on. If your browser saves somewhere else, the kit moves each mod over once it
+  has downloaded. It can also delete extra copies left in your Windows Downloads
+  folder; it asks first. OpenIV and Windows still use a little room on C:.
+
 CHECK AND REPAIR
   Looks for missing or wrong files in what is installed, then fixes them.
   Works with a new copy of this kit on an older install.

@@ -8,7 +8,7 @@ using System.Text;
 using System.Windows.Forms;
 
 [assembly: System.Reflection.AssemblyTitle("LSPDFR Setup Kit")]
-[assembly: System.Reflection.AssemblyVersion("0.4.6.0")]
+[assembly: System.Reflection.AssemblyVersion("0.4.7.0")]
 
 namespace LspdfrKit
 {
@@ -46,11 +46,11 @@ namespace LspdfrKit
         readonly List<Button> actions = new List<Button>();
         readonly Dictionary<string, Label> status = new Dictionary<string, Label>();
         readonly RichTextBox log = new RichTextBox();
-        readonly Label pathLabel = new Label(), stateLabel = new Label(), askLabel = new Label();
+        readonly Label pathLabel = new Label(), downLabel = new Label(), stateLabel = new Label(), askLabel = new Label();
         readonly Panel askPanel = new Panel();
         readonly FlowLayoutPanel askButtons = new FlowLayoutPanel();
         readonly ProgressBar bar = new ProgressBar();
-        Button play, skip, stop, change, admin, logButton, copy;
+        Button play, skip, stop, change, moveDown, admin, logButton, copy;
 
         public MainForm(string kitFolder)
         {
@@ -134,15 +134,24 @@ namespace LspdfrKit
             bottom.Controls.AddRange(new Control[] { stateLabel, bar, buttons });
 
             // Top: game folder and checkmarks
-            Panel top = new Panel { Dock = DockStyle.Top, Size = new Size(774, 236), BackColor = Bg };
+            Panel top = new Panel { Dock = DockStyle.Top, Size = new Size(774, 268), BackColor = Bg };
             top.Controls.Add(new Label { Text = "GTA V folder", ForeColor = Dim, Location = new Point(18, 16), Size = new Size(92, 20) });
             pathLabel.Location = new Point(112, 16); pathLabel.Size = new Size(top.Width - 230, 20); pathLabel.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right; pathLabel.AutoEllipsis = true; pathLabel.Text = "Looking for it...";
             change = MakeButton("Change", Card); change.Size = new Size(84, 28); change.Location = new Point(top.Width - 100, 11); change.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             change.Click += delegate { PickGame(); };
             top.Controls.Add(pathLabel); top.Controls.Add(change);
+            top.Controls.Add(new Label { Text = "Downloads", ForeColor = Dim, Location = new Point(18, 48), Size = new Size(92, 20) });
+            downLabel.Location = new Point(112, 48); downLabel.Size = pathLabel.Size; downLabel.Anchor = pathLabel.Anchor; downLabel.AutoEllipsis = true;
+            moveDown = MakeButton("Change", Card); moveDown.Size = change.Size; moveDown.Location = new Point(top.Width - 100, 43); moveDown.Anchor = change.Anchor;
+            ContextMenuStrip menu = new ContextMenuStrip();
+            menu.Items.Add("Pick another folder...", null, delegate { PickDownloads(); });
+            menu.Items.Add("Open it", null, delegate { Open(DownloadsFolder == "" ? Path.Combine(kit, "Downloads") : DownloadsFolder); });
+            menu.Items.Add("Go back to the normal places", null, delegate { Start("21", "", "Move downloads back", "normal"); });
+            moveDown.Click += delegate { menu.Items[2].Enabled = DownloadsFolder != ""; menu.Show(moveDown, new Point(0, moveDown.Height)); };
+            top.Controls.Add(downLabel); top.Controls.Add(moveDown);
             string[] names = { "LSPDFR", "Policing Redefined", "MDT Pro (CAD)", "UnitedCallouts", "ELS lighting", "Police cars", "Extra callouts", "Street-name map", "Location display", "Forest map", "Real Traffic AI", "AI dispatch",
                 "Risky stops", "Spotlight", "Trainer", "Deadly Weapons", "Ambient events", "EUP uniforms", "Graphics mod", "Traffic cars", "Realistic driving", "Gas", "Seatbelt", "Blinkers", "Speedometer" };
-            TableLayoutPanel grid = new TableLayoutPanel { Location = new Point(14, 52), Size = new Size(top.Width - 30, 172), Anchor = pathLabel.Anchor, ColumnCount = 5, RowCount = 5, BackColor = Card, Padding = new Padding(8, 6, 8, 6) };
+            TableLayoutPanel grid = new TableLayoutPanel { Location = new Point(14, 84), Size = new Size(top.Width - 30, 172), Anchor = pathLabel.Anchor, ColumnCount = 5, RowCount = 5, BackColor = Card, Padding = new Padding(8, 6, 8, 6) };
             for (int i = 0; i < 5; i++) grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20f));
             for (int i = 0; i < 5; i++) grid.RowStyles.Add(new RowStyle(SizeType.Percent, 20f));
             for (int i = 0; i < names.Length; i++)
@@ -249,6 +258,18 @@ namespace LspdfrKit
             }
         }
 
+        // ----- downloads folder -----
+        string DownloadsFolder { get { try { return File.ReadAllText(Path.Combine(kit, "downloads.txt")).Trim(); } catch { return ""; } } }
+
+        void PickDownloads()
+        {
+            using (FolderBrowserDialog d = new FolderBrowserDialog { Description = "Pick a folder on a drive with room, like D:\\LSPDFR Downloads. Downloads you already have move there too.", ShowNewFolderButton = true })
+            {
+                if (d.ShowDialog(this) != DialogResult.OK) return;
+                Start("21", "", "Move downloads", d.SelectedPath.TrimEnd('\\'));
+            }
+        }
+
         bool Has(params string[] parts) { return game != "" && File.Exists(Path.Combine(game, Path.Combine(parts))); }
 
         bool Any(string folder, string pattern)
@@ -258,6 +279,7 @@ namespace LspdfrKit
 
         void RefreshStatus()
         {
+            string down = DownloadsFolder; downLabel.Text = down == "" ? "Normal: your Windows Downloads folder and the kit's own folder" : down;
             string dir = game == "" ? "" : Path.Combine(game, Path.Combine("plugins", "LSPDFR"));
             string voice = "";
             if (dir != "" && Directory.Exists(dir))
@@ -326,12 +348,14 @@ namespace LspdfrKit
             return i;
         }
 
-        void Start(string stage, string voice, string title)
+        void Start(string stage, string voice, string title) { Start(stage, voice, title, ""); }
+
+        void Start(string stage, string voice, string title, string downloads)
         {
-            if (proc != null || (game == "" && stage != "11" && stage != "15")) return;
+            if (proc != null || (game == "" && stage != "11" && stage != "15" && stage != "21")) return;
             log.Clear(); Write(title, Fg);
             stopping = false;
-            string args = "-Stage " + stage + (game == "" ? "" : " -GamePath \"" + game.TrimEnd('\\') + "\"") + (voice == "" ? "" : " -VoiceMod " + voice)
+            string args = "-Stage " + stage + (game == "" ? "" : " -GamePath \"" + game.TrimEnd('\\') + "\"") + (voice == "" ? "" : " -VoiceMod " + voice) + (downloads == "" ? "" : " -DownloadsTo \"" + downloads + "\"")
                 + " " + Environment.GetEnvironmentVariable("LSPDFR_KIT_TEST_ARGS");
             try
             {
@@ -459,7 +483,7 @@ namespace LspdfrKit
         void Busy(bool on)
         {
             foreach (Button b in actions) b.Enabled = !on && (game != "" || b == admin || b.Text == "Update kit");
-            logButton.Enabled = !on; change.Enabled = !on; stop.Visible = on; bar.Visible = on;
+            logButton.Enabled = !on; change.Enabled = !on; moveDown.Enabled = !on; stop.Visible = on; bar.Visible = on;
             play.Enabled = !on && Has("RAGEPluginHook.exe");
             play.BackColor = play.Enabled ? Green : Card; play.ForeColor = play.Enabled ? Color.FromArgb(16, 30, 20) : Dim;
             play.FlatAppearance.BorderColor = play.Enabled ? Green : Line;

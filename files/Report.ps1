@@ -47,7 +47,9 @@ try {
 Add-Title 'Kit progress'
 $p = Join-Path $KitRoot 'progress.txt'
 if (Test-Path -LiteralPath $p) { Get-Content -LiteralPath $p | ForEach-Object { Add-Text "done: $_" } } else { Add-Text 'Nothing finished yet.' }
-$dl = Join-Path $KitRoot 'Downloads'
+$dl = $Store
+Add-Text "Downloads folder: $(if ($Custom) { $Custom } else { 'normal' })"
+foreach ($r in @($KitRoot, $Room, [IO.Path]::GetTempPath()) | ForEach-Object { [IO.Path]::GetPathRoot($_) } | Select-Object -Unique) { try { Add-Text ("Free space on {0} {1:N0} GB" -f $r, ((New-Object IO.DriveInfo $r).AvailableFreeSpace / 1GB)) } catch {} }
 if (Test-Path -LiteralPath $dl) { Get-ChildItem -LiteralPath $dl -Recurse -File | ForEach-Object { Add-Text ("downloaded: {0}\{1}  {2:N0} KB" -f $_.Directory.Name, $_.Name, ($_.Length / 1KB)) } }
 
 $ok = $GamePath -and (Test-Path -LiteralPath (Join-Path $GamePath 'GTA5.exe'))
