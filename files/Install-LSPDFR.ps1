@@ -3,7 +3,7 @@
 param([string]$GamePath, [string]$Source, [switch]$Undo, [switch]$UndoAll, [switch]$Yes, [switch]$Cars, [string[]]$Garage, [switch]$FindOnly, [switch]$KeepIni, [string]$Disable, [string[]]$Track, [string]$TrackName, [switch]$RemoveFiles, [string[]]$Also, [string[]]$Packages, [string[]]$PackageRels, [string]$Only, [string]$OnlyRel, [switch]$LightsOnly, [switch]$ResetGarage, [switch]$RemovePack, [switch]$Quiet, [switch]$Check, [string]$CarNames, [string]$CarHandling)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'Common.ps1')
-if (-not $Source) { $Source = Join-Path $KitRoot 'Downloads' }
+if (-not $Source) { $Source = $Store }
 function Ask($q) { if ($Yes) { return $true }; return (Ask-YesNo $q) }
 
 function Pick($title, $options) {

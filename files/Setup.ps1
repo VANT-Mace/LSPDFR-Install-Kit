@@ -1,6 +1,6 @@
 # Pulls what can be pulled directly (GitHub), opens the official page for the rest,
 # picks up each file when your browser finishes, then runs the installer.
-param([ValidateSet('', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20')][string]$Stage = '', [ValidateSet('', '1', '2')][string]$VoiceMod = '', [string]$GamePath, [string]$WatchFolder, [switch]$NoBrowser, [int]$TimeoutMinutes = 20)
+param([ValidateSet('', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20', '21')][string]$Stage = '', [ValidateSet('', '1', '2')][string]$VoiceMod = '', [string]$GamePath, [string]$WatchFolder, [string]$DownloadsTo, [switch]$NoBrowser, [int]$TimeoutMinutes = 20)
 $ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'
 try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch {}
 $lc = 'https://www.lcpdfr.com/downloads/gta5mods'
@@ -117,6 +117,94 @@ function Get-DownloadsFolder {
     return (Join-Path $HOME 'Downloads')
 }
 
+# Where a browser may save: your picked folder, and the normal one
+function Get-WatchFolders {
+    $w = Get-DownloadsFolder
+    return @(@($Custom, $w) | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -Unique)
+}
+# With a picked folder, a download is moved there so it does not stay on the other drive too
+function Save-Download($file, $to) {
+    Copy-Item -LiteralPath $file.FullName "$to.part" -Force; Move-Item -LiteralPath "$to.part" $to -Force
+    if ($Custom) { try { Remove-Item -LiteralPath $file.FullName -Force -ErrorAction Stop } catch { Write-Log "Could not remove $($file.FullName)" } }
+}
+function Get-Size($files) { $n = 0; foreach ($x in $files) { $n += $x.Length }; return $n }
+function Format-Size($n) { if ($n -ge 1GB) { return ('{0:N1} GB' -f ($n / 1GB)) }; return ('{0:N0} MB' -f [math]::Ceiling($n / 1MB)) }
+
+# Before a step: use the folder an older kit had, and make sure it is there
+function Confirm-Store {
+    if (-not (Test-Path -LiteralPath $FolderFile) -and -not (Get-ChildItem -LiteralPath $Store -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $exts -contains $_.Extension })) {
+        foreach ($k in Get-OldKits) {
+            $p = try { [IO.File]::ReadAllText((Join-Path $k 'downloads.txt')).Trim() } catch { '' }
+            if ($p -and (Test-Path -LiteralPath $p)) { [IO.File]::WriteAllText($FolderFile, $p); Set-Store $p; Say "Using the downloads folder from your older kit: $p" Green; break }
+        }
+    }
+    if ($Custom -and -not (Test-Path -LiteralPath $Custom)) { throw "Your downloads folder $Custom is not there. Connect that drive, or click Change beside Downloads and pick another folder." }
+    [void][IO.Directory]::CreateDirectory($Store)
+    # Left behind when a step was stopped partway
+    if ($Custom) { Get-ChildItem -LiteralPath $Custom -Directory | Where-Object { $_.Name -match '^lk[0-9a-f]{6}$' -and $_.LastWriteTime -lt (Get-Date).AddHours(-6) } | ForEach-Object { Remove-TempFolder $_.FullName } }
+}
+
+# Moves the downloads folder. Nothing is deleted from the old place until all of it is in the new one.
+function Move-Store($to) {
+    $to = "$to".Trim().Trim('"'); if ($to -eq 'normal') { $to = '' }
+    if ($to) {
+        if ($to -match '^[A-Za-z]:[\\/]?$') { $to = $to.Substring(0, 2) + '\LSPDFR Downloads' }
+        if (-not [IO.Path]::IsPathRooted($to)) { throw 'Pick a full path, like D:\LSPDFR Downloads.' }
+        $to = [IO.Path]::GetFullPath($to).TrimEnd('\', '/')
+        # Some mods have very long file names inside, and Windows stops at 260 characters
+        if ($to.Length -gt 50) { throw 'That path is too long for some of the mods. Pick a shorter one, like D:\LSPDFR Downloads.' }
+        foreach ($no in @($GamePath, $Store, (Join-Path $KitRoot 'files')) | Where-Object { $_ }) {
+            if ("$to/".Replace('\', '/').StartsWith("$($no.TrimEnd('\', '/'))/".Replace('\', '/'), [StringComparison]::OrdinalIgnoreCase)) { throw 'Pick a folder outside your GTA V folder and outside the kit.' }
+        }
+        try { [void][IO.Directory]::CreateDirectory($to); $t = [IO.Path]::Combine($to, 'kit-test.tmp'); [IO.File]::WriteAllText($t, 'x'); [IO.File]::Delete($t) }
+        catch { throw "Windows does not let the kit save in $to. Pick another folder." }
+    }
+    if ($to -eq $Custom) { Say 'That is already the downloads folder.' Green; return }
+    $from = $Store; $was = $Custom
+    $new = if ($to) { [IO.Path]::Combine($to, 'Kit downloads') } else { Join-Path $KitRoot 'Downloads' }
+    $files = @(if (Test-Path -LiteralPath $from) { Get-ChildItem -LiteralPath $from -Directory | ForEach-Object { Get-ChildItem -LiteralPath $_.FullName -Recurse -File } })
+    $size = Get-Size $files; $root = (Get-Item -LiteralPath $from -ErrorAction SilentlyContinue).FullName
+    $same = [IO.Path]::GetPathRoot($from) -eq [IO.Path]::GetPathRoot($new)
+    if ($files.Count) {
+        $free = try { (New-Object IO.DriveInfo ([IO.Path]::GetPathRoot($new))).AvailableFreeSpace } catch { [int64]::MaxValue }
+        if (-not $same -and $free -lt $size + 1GB) { throw "Your downloads need $(Format-Size ($size + 1GB)) there, and that drive has $(Format-Size $free) free. Nothing was changed." }
+        Say "Moving $($files.Count) downloads ($(Format-Size $size))..." Cyan
+        foreach ($x in $files) {
+            $dest = [IO.Path]::Combine($new, $x.FullName.Substring($root.Length).TrimStart('\', '/')); [void][IO.Directory]::CreateDirectory((Split-Path $dest))
+            if ((Test-Path -LiteralPath $dest) -and (Get-Item -LiteralPath $dest).Length -eq $x.Length) { continue }
+            if (-not $same) { Say "  $($x.Name)"; Copy-Item -LiteralPath $x.FullName "$dest.part" -Force; Move-Item -LiteralPath "$dest.part" $dest -Force }
+            else { Move-Item -LiteralPath $x.FullName $dest -Force }
+        }
+    }
+    [void][IO.Directory]::CreateDirectory($new)
+    [IO.File]::WriteAllText($FolderFile, $to); Set-Store $to
+    foreach ($x in $files) { if (Test-Path -LiteralPath $x.FullName) { try { Remove-Item -LiteralPath $x.FullName -Force -ErrorAction Stop } catch { Say "  Could not delete the old copy of $($x.Name)" Yellow } } }
+    if ($root) { Get-ChildItem -LiteralPath $root -Recurse -Directory | Sort-Object { $_.FullName.Length } -Descending | Where-Object { -not @(Get-ChildItem -LiteralPath $_.FullName -Force).Count } | ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force } }
+    if ($was -and $root -and -not @(Get-ChildItem -LiteralPath $root -Force).Count) { Remove-Item -LiteralPath $root -Force }
+    if (-not $to) { Say 'Downloads are back in the normal places.' Green; return }
+
+    Say "Downloads are now kept and unpacked in $to" Green
+    Clear-Copies
+    Say "`nIf your browser still saves to another folder, that is fine: the kit moves each mod here once it has downloaded. To skip that, set your browser's download folder to $to" Yellow
+}
+
+# The same files often sit in the Windows Downloads folder too
+function Clear-Copies {
+    $w = Get-DownloadsFolder; if (-not (Test-Path -LiteralPath $w) -or $w -eq $Custom) { return }
+    $mine = @(Get-ChildItem -LiteralPath $Store -Recurse -File | Where-Object { $exts -contains $_.Extension }); $hash = @{}; $copies = @()
+    foreach ($x in Get-ChildItem -LiteralPath $w -File | Where-Object { $exts -contains $_.Extension -and $_.Length -gt 0 }) {
+        foreach ($y in $mine | Where-Object { $_.Length -eq $x.Length }) {
+            try { foreach ($z in $x, $y) { if (-not $hash[$z.FullName]) { $hash[$z.FullName] = (Get-FileHash -LiteralPath $z.FullName -Algorithm SHA256).Hash } } } catch { continue }
+            if ($hash[$x.FullName] -and $hash[$x.FullName] -eq $hash[$y.FullName]) { $copies += $x; break }
+        }
+    }
+    if (-not $copies.Count) { return }
+    Say "`nThese are also in $w, as exact copies:"; foreach ($x in $copies) { Say "  $($x.Name)  ($(Format-Size $x.Length))" }
+    if (-not (Ask-YesNo "Delete those $($copies.Count) extra copies to free $(Format-Size (Get-Size $copies))? The kit keeps its own.")) { return }
+    $n = 0; foreach ($x in $copies) { try { Remove-Item -LiteralPath $x.FullName -Force -ErrorAction Stop; $n++ } catch { Say "  Could not delete $($x.Name)" Yellow } }
+    Say "Deleted $n extra copies." Green
+}
+
 function Get-Archives($folder) { @(Get-ChildItem -LiteralPath $folder -File | Where-Object { '.zip', '.rar', '.7z' -contains $_.Extension }) }
 
 # Other copies of this kit on this PC, newest first
@@ -155,7 +243,7 @@ function Get-FromOldKit($m, $dest) {
 # Brings over everything an older kit already downloaded
 function Import-OldKits {
     if (-not @(Get-OldKits).Count) { return }
-    $mine = Join-Path $KitRoot 'Downloads'; $got = 0
+    $mine = $Store; $got = 0
     foreach ($set in @($core, $plugins, $lights, $limits, $carset, $traffic, $minimap, $location, $forest, $menyoo, $driving) + $callouts + $realism + $graphics + $trafficCars + $vehicles) {
         $dest = Join-Path $mine $set.Folder
         foreach ($m in $set.Mods) {
@@ -196,10 +284,10 @@ function Get-FromGitHub($m, $dest) {
 }
 
 function Get-FromBrowser($m, $dest) {
-    $watch = Get-DownloadsFolder
+    $watch = @(Get-WatchFolders)
     $before = @{}; Get-ChildItem -LiteralPath $watch -File | ForEach-Object { $before[$_.FullName] = $_.LastWriteTimeUtc }
     if ($m.Tip) { Say "  $($m.Tip)" Yellow }
-    Say "  Opening its page. Click download there. Watching $watch $(if (-not $script:InWindow) { '(press S to skip)' })"
+    Say "  Opening its page. Click download there. Watching $($watch -join ' and ') $(if (-not $script:InWindow) { '(press S to skip)' })"
     if (-not $NoBrowser) { Start-Process $m.Page }
     $end = (Get-Date).AddMinutes([Math]::Max($TimeoutMinutes, [int]$m.Minutes))
     while ((Get-Date) -lt $end) {
@@ -216,27 +304,27 @@ function Get-FromBrowser($m, $dest) {
             if (-not (Ask-YesNo "  Is '$name' the $($m.Name) download?")) { $before[$new.FullName] = $new.LastWriteTimeUtc; continue }
             $name = "$($m.Name) - $name"
         }
-        Copy-Item -LiteralPath $new.FullName (Join-Path $dest $name) -Force
+        Save-Download $new (Join-Path $dest $name)
         Say "  Got $($new.Name)" Green; return $true
     }
     Say '  Timed out' Yellow; return $false
 }
 
 function Get-Set($set) {
-    $dest = Join-Path (Join-Path $KitRoot 'Downloads') $set.Folder
+    $dest = Join-Path $Store $set.Folder
     New-Item -ItemType Directory -Force $dest | Out-Null
     $missing = @()
     foreach ($m in $set.Mods) {
         Say "`n$($m.Name)" Cyan
         if (Get-ChildItem -LiteralPath $dest -File | Where-Object { $exts -contains $_.Extension -and $_.Name -match $m.Match }) { Say '  Already downloaded' Green; continue }
         # Another step may have downloaded it already
-        $have = Get-ChildItem -LiteralPath (Join-Path $KitRoot 'Downloads') -Recurse -File | Where-Object { $exts -contains $_.Extension -and $_.Name -match $m.Match } | Select-Object -First 1
+        $have = Get-ChildItem -LiteralPath $Store -Recurse -File | Where-Object { $exts -contains $_.Extension -and $_.Name -match $m.Match } | Select-Object -First 1
         if ($have) { Copy-Item -LiteralPath $have.FullName $dest; Say '  Already downloaded' Green; continue }
         $have = $null; if (-not $script:wantNewest) { $have = Get-FromOldKit $m $dest }
         if ($have) { Say "  Using $have from your older kit" Green; continue }
         # Or it may still be in the Windows Downloads folder
-        $have = Get-ChildItem -LiteralPath (Get-DownloadsFolder) -File | Where-Object { $exts -contains $_.Extension -and $_.Name -match $m.Match } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
-        if ($have -and -not $script:wantNewest -and (Ask-YesNo "Use $($have.Name) from your Downloads folder?")) { Copy-Item -LiteralPath $have.FullName $dest; Say '  Using it' Green; continue }
+        $have = Get-ChildItem -LiteralPath @(Get-WatchFolders) -File | Where-Object { $exts -contains $_.Extension -and $_.Name -match $m.Match } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+        if ($have -and -not $script:wantNewest -and (Ask-YesNo "Use $($have.Name) from your Downloads folder?$(if ($Custom) { " It moves to $Custom." })")) { Save-Download $have (Join-Path $dest $have.Name); Say '  Using it' Green; continue }
         if ($m.Repo) {
             try { Get-FromGitHub $m $dest; continue } catch { Say "  GitHub download failed: $($_.Exception.Message)" Yellow }
         }
@@ -315,7 +403,7 @@ function New-TrafficPackage($set, $src) {
 # For sets that may also hold an OpenIV package or an add-on pack
 function Install-SetPlus($set) {
     if (Test-Done $set.Name) { Say "`n$($set.Name): already installed" Green; return }
-    $src = Join-Path (Join-Path $KitRoot 'Downloads') $set.Folder
+    $src = Join-Path $Store $set.Folder
     Say "`n=== Installing: $($set.Name) ===" Cyan
     if ($set.Files) {
         $oiv = New-TrafficPackage $set $src
@@ -397,7 +485,7 @@ function Get-PlainName($n) {
 function Remove-Set($set) {
     Say "`n=== Removing: $($set.Name) ===" Cyan
     $own = @(Get-OwnMods $set); $match = ($own | ForEach-Object { "($($_.Match))" }) -join '|'; $left = $false
-    $downloads = Join-Path $KitRoot 'Downloads'
+    $downloads = $Store
     if ($set.NeedsPackage) {
         $tmp = New-TempFolder
         try {
@@ -485,7 +573,7 @@ function Install-Oiv($path, $track = $true) {
     Wait-OpenIV
     $info = Read-Oiv $path; $d = $info.Xml; $rels = @($info.Rels)
     if ($track) { Assert-Space $rels; Invoke-Installer @{ Track = $rels; TrackName = (Split-Path $path -Leaf) } }
-    $keep = Join-Path $KitRoot (Split-Path $path -Leaf); Copy-Item -LiteralPath $path $keep -Force
+    $keep = Join-Path $Room (Split-Path $path -Leaf); Copy-Item -LiteralPath $path $keep -Force
     $before = Get-FileStamps $rels
     Say "`nOpenIV will open an installer. Click Install, and choose the MODS FOLDER." Yellow
     Say "If it does not open: in OpenIV, Tools > Package Installer, and pick $keep"
@@ -535,7 +623,7 @@ function Remove-Retired($ask = $true) {
 function Install-Set($set, $extra = @{}) {
     if (Test-Done $set.Name) { Say "`n$($set.Name): already installed" Green; return }
     Say "`n=== Installing: $($set.Name) ===" Cyan
-    Invoke-Installer (@{ Source = (Join-Path (Join-Path $KitRoot 'Downloads') $set.Folder); Yes = $true; Only = (($set.Mods | ForEach-Object { "($($_.Match))" }) -join '|') } + $extra)
+    Invoke-Installer (@{ Source = (Join-Path $Store $set.Folder); Yes = $true; Only = (($set.Mods | ForEach-Object { "($($_.Match))" }) -join '|') } + $extra)
     Set-Done $set.Name
 }
 
@@ -548,7 +636,7 @@ function Add-Voice($set) {
     if (-not (Test-Path -LiteralPath (Join-Path $dir 'PolicingRedefined.dll'))) { throw 'Run option 1 or 2 first. AI dispatch needs LSPDFR and Policing Redefined.' }
     if (Test-Have $set) {
         if (-not @(Resolve-Have @($set) 'Download the newest').Count) { return }
-        $old = Join-Path (Join-Path $KitRoot 'Downloads') $set.Folder
+        $old = Join-Path $Store $set.Folder
         if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Recurse -Force }
         Clear-Done $set.Name; $script:wantNewest = $true
     }
@@ -842,7 +930,7 @@ function Save-Version($name, $v) {
 function Get-InstalledVersion($m) {
     $best = $null; $seen = @(Get-SavedVersion $m.Name)
     if ($modFile[$m.Name]) { $v = (Get-Item -LiteralPath (Join-Path $pass.GamePath $modFile[$m.Name])).VersionInfo; $seen += "$($v.FileMajorPart).$($v.FileMinorPart).$($v.FileBuildPart).$($v.FilePrivatePart)" }
-    $seen += @(Get-ChildItem -LiteralPath (Join-Path $KitRoot 'Downloads') -Recurse -File | Where-Object { $exts -contains $_.Extension -and $_.Name -match $m.Match } | ForEach-Object { if ($_.BaseName -match '(?i)v?\.?(\d{1,4}(\.\d{1,5})+)') { $Matches[1] } })
+    $seen += @(Get-ChildItem -LiteralPath $Store -Recurse -File | Where-Object { $exts -contains $_.Extension -and $_.Name -match $m.Match } | ForEach-Object { if ($_.BaseName -match '(?i)v?\.?(\d{1,4}(\.\d{1,5})+)') { $Matches[1] } })
     foreach ($s in $seen | Where-Object { $_ -and $_ -ne '0.0.0.0' }) { if (-not $best -or (Test-Newer $s $best)) { $best = $s } }
     return $best
 }
@@ -892,7 +980,7 @@ function Update-Mods {
     foreach ($x in $pick | ForEach-Object { $new[$_] }) {
         $m = $x.Mod
         # Keep the old download until the new one is in
-        $old = @(Get-ChildItem -LiteralPath (Join-Path $KitRoot 'Downloads') -Recurse -File | Where-Object { $exts -contains $_.Extension -and $_.Name -match $m.Match } | ForEach-Object { Move-Item -LiteralPath $_.FullName "$($_.FullName).old" -Force; $_.FullName })
+        $old = @(Get-ChildItem -LiteralPath $Store -Recurse -File | Where-Object { $exts -contains $_.Extension -and $_.Name -match $m.Match } | ForEach-Object { Move-Item -LiteralPath $_.FullName "$($_.FullName).old" -Force; $_.FullName })
         $one = @{ Name = "update:$($m.Name)"; Folder = $x.Set.Folder; Mods = @($m) }
         try {
             Get-Set $one
@@ -960,7 +1048,7 @@ function Repair-Install {
             if ((Test-Game 'ELS.asi') -and (Get-AddedPacks | Where-Object { $_.Name -match 'bcso rz' })) {
                 Say "`nMatching the emergency lights to those cars..." Cyan
                 Get-Set $carset
-                Invoke-Installer @{ Cars = $true; LightsOnly = $true; Source = (Join-Path (Join-Path $KitRoot 'Downloads') $carset.Folder); Yes = $true }
+                Invoke-Installer @{ Cars = $true; LightsOnly = $true; Source = (Join-Path $Store $carset.Folder); Yes = $true }
                 $j = Join-Path $KitRoot 'cars-result.json'; if (Test-Path -LiteralPath $j) { Remove-Item -LiteralPath $j }
             }
         }
@@ -1058,7 +1146,7 @@ function Select-Vehicles {
     foreach ($x in $new | Where-Object { $_.Set }) { Get-Set $x.Set }
     foreach ($x in $new) {
         Say "`n$($x.Name)" Cyan
-        if ($x.Set) { Install-Cars (Join-Path (Join-Path $KitRoot 'Downloads') $x.Set.Folder) '' } else { Install-Cars (Join-Path $KitRoot 'Cars') '' $true $x.File }
+        if ($x.Set) { Install-Cars (Join-Path $Store $x.Set.Folder) '' } else { Install-Cars (Join-Path $KitRoot 'Cars') '' $true $x.File }
         if ($script:lastPacks.Count) { Set-Done "from:$($x.Name)|$($script:lastPacks -join '|')"; if ($x.Set) { Set-Done $x.Name } }
     }
     Say "`nThe new cars are in the sheriff garage. Play for a bit before adding another pack, so you know this one works." Yellow
@@ -1168,7 +1256,7 @@ function Set-Driving {
 
 # The brightness VisualV itself uses, read from its download
 function Get-VisualVLights {
-    $v = $graphics[0]; $src = Join-Path (Join-Path $KitRoot 'Downloads') $v.Folder; $r = @{}
+    $v = $graphics[0]; $src = Join-Path $Store $v.Folder; $r = @{}
     if (-not (Test-Done $v.Name) -or -not (Test-Path -LiteralPath $src)) { return $r }
     $f = Get-ChildItem -LiteralPath $src -File | Where-Object { $_.Name -match $v.Mods[-1].Match } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
     if (-not $f) { return $r }
@@ -1264,11 +1352,17 @@ try {
         Say "  17 Add more kinds of cars to traffic"
         Say "  18 Brighter police lights"
         Say "  19 Trainer (time of day)"
-        Say "  20 Realistic driving`n"
-        $Stage = (Read-Host 'Pick 1-20').Trim()
+        Say "  20 Realistic driving"
+        Say "  21 Keep downloads on another drive`n"
+        $Stage = (Read-Host 'Pick 1-21').Trim()
     }
-    if (@(1..20 | ForEach-Object { "$_" }) -notcontains $Stage) { throw 'Pick a number from 1 to 20.' }
+    if (@(1..21 | ForEach-Object { "$_" }) -notcontains $Stage) { throw 'Pick a number from 1 to 21.' }
     if ($Stage -eq '15') { Update-Kit; return }
+    if ($Stage -eq '21') {
+        if (-not $DownloadsTo) { Say "Now: $(if ($Custom) { $Custom } else { 'the normal places' })"; $DownloadsTo = (Read-Host "Paste the new folder, or type normal").Trim() }
+        if (-not $DownloadsTo) { throw 'No folder was given.' }
+        Write-Log "---- Moving the downloads folder to $DownloadsTo ----"; Move-Store $DownloadsTo; return
+    }
     if (-not $GamePath) { $GamePath = & $installer -FindOnly }
     if ($Stage -eq '11') { & (Join-Path $PSScriptRoot 'Report.ps1') -GamePath $GamePath; return }
     Write-Log "---- Started step $Stage ----"
@@ -1298,7 +1392,7 @@ try {
     }
     Test-GameBuild
     if ($Stage -ne '14') { Assert-Closed }
-    Import-OldKits
+    Confirm-Store; Import-OldKits
     if ($Stage -eq '14') { Restore-Progress; Update-Mods; return }
     if ($Stage -eq '12') { Repair-Install; return }
     Restore-Progress
@@ -1425,7 +1519,7 @@ try {
     foreach ($s in $sets) { if (-not (Test-Done $s.Name)) { Get-Set $s } }
     if ($Stage -eq '1' -and -not (Test-Done $carset.Name)) { Get-Set $carset }
     foreach ($s in $sets) { Install-Set $s }
-    if ($Stage -eq '1') { Install-Cars (Join-Path (Join-Path $KitRoot 'Downloads') $carset.Folder) $carset.Name }
+    if ($Stage -eq '1') { Install-Cars (Join-Path $Store $carset.Folder) $carset.Name }
     $left = Get-Problems
     if ($left.Count) { Say "`nSomething still needs attention. Click Check and repair:" Yellow; $left | ForEach-Object { Say "  - $($_.Text)" Yellow } }
     Set-Graphics
