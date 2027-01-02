@@ -870,7 +870,7 @@ function Set-EditorKey {
 function Get-AddedPacks {
     $d = [IO.Path]::Combine($pass.GamePath, 'mods', 'update', 'x64', 'dlcpacks')
     if (-not (Test-Path -LiteralPath $d)) { return }
-    return @(Get-ChildItem -LiteralPath $d -Directory | Where-Object { $_.Name -notmatch '^(mp|patchday\d|patch\d|patch2day|spupgrade)|eup|forest' } | ForEach-Object { @{ Name = $_.Name; File = (Join-Path $_.FullName 'dlc.rpf') } } | Where-Object { Test-Path -LiteralPath $_.File })
+    return @(Get-ChildItem -LiteralPath $d -Directory | Where-Object { $_.Name -notmatch '^(mp|patchday|patch\d|patch2day|spupgrade|nve(_|$)|simplehud$)|eup|forest' } | ForEach-Object { @{ Name = $_.Name; File = (Join-Path $_.FullName 'dlc.rpf') } } | Where-Object { Test-Path -LiteralPath $_.File })
 }
 
 # A freshly unzipped kit does not know what an older copy installed
@@ -1503,7 +1503,9 @@ try {
         Say "`nIn the game's graphics settings, use DirectX 11 and turn MSAA off." Yellow
         if ($g.Name -eq 'NaturalVision') {
             if (-not (Test-Game 'GTAV.ResourceAdjuster.asi')) { Say 'Now click Check and repair, which adds Resource Adjuster. Without it, roads and buildings can vanish.' Yellow }
-            if (-not ((Test-Game 'dxgi.dll') -or (Test-Game 'd3d11.dll'))) { Say 'Its ReShade files were not recognized, so copy them from the ReShade folder in the download to beside GTA5.exe yourself. RTX and DLSS need them.' Yellow }
+            if (-not ((Test-Game 'dxgi.dll') -or (Test-Game 'dxgi.asi') -or (Test-Game 'd3d11.dll'))) { Say 'Its ReShade files were not recognized, so copy them from the ReShade folder in the download to beside GTA5.exe yourself. RTX and DLSS need them.' Yellow }
+            if ((Test-Game 'HeapAdjuster.asi') -and (Test-Game 'GTAV.HeapAdjuster.asi')) { Say 'It brought a second HeapAdjuster. Click Check and repair, which takes one out.' Yellow }
+            Say 'If textures look blurry, set Texture Quality one step lower and restart the game. It can look sharper that way.' Yellow
             Say 'RTX lighting and DLSS are in the NVE ReShade Graphics menu in the game. RTX needs an RTX 20 series card or newer.' Yellow
             Say 'Play LSPDFR may not start with it. If so: start GTA V from Steam, wait for its main menu, open RAGEPluginHook.exe, and pick Story Mode once it has loaded.' Yellow
         }

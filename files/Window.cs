@@ -8,7 +8,7 @@ using System.Text;
 using System.Windows.Forms;
 
 [assembly: System.Reflection.AssemblyTitle("LSPDFR Setup Kit")]
-[assembly: System.Reflection.AssemblyVersion("0.4.8.0")]
+[assembly: System.Reflection.AssemblyVersion("0.4.9.0")]
 
 namespace LspdfrKit
 {
