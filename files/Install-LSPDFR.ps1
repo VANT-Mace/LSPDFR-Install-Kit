@@ -56,7 +56,7 @@ $shared = @{
     'DamageTrackerLib.dll' = 'DamageTrackerLib.dll'; 'RAGENativeUI.dll' = 'RAGENativeUI.dll'
     'DamageTrackingFramework.dll' = [IO.Path]::Combine('plugins', 'DamageTrackingFramework.dll')
     'DamageTrackerFramework.dll' = [IO.Path]::Combine('plugins', 'DamageTrackerFramework.dll')
-    'Newtonsoft.Json.dll' = ''; 'CalloutInterfaceAPI.dll' = ''; 'IPT.Common.dll' = ''; 'NAudio.dll' = ''; 'LemonUI.RagePluginHook.dll' = '' }
+    'Newtonsoft.Json.dll' = ''; 'CalloutInterfaceAPI.dll' = ''; 'IPT.Common.dll' = ''; 'NAudio.dll' = ''; 'NAudio.Core.dll' = ''; 'NAudio.Wasapi.dll' = ''; 'NAudio.WinMM.dll' = ''; 'NAudio.Asio.dll' = ''; 'NAudio.Midi.dll' = ''; 'NAudio.WinForms.dll' = ''; 'LemonUI.RagePluginHook.dll' = '' }
 function Get-FileVer($f) { $v = [Diagnostics.FileVersionInfo]::GetVersionInfo($f); New-Object Version $v.FileMajorPart, $v.FileMinorPart, $v.FileBuildPart, $v.FilePrivatePart }
 
 # RAGE Plugin Hook plugins go in plugins, LSPDFR ones in plugins\LSPDFR. The file itself says which it is.
@@ -179,7 +179,7 @@ function Get-Plan($dir, $archive = '') {
         $base = $top[0].FullName
         foreach ($f in Get-ChildItem -LiteralPath $base -Recurse -File) {
             $rel = $f.FullName.Substring($base.Length).TrimStart('\', '/')
-            if ($rel -notmatch '[\\/]' -and $f.Extension -in '.txt', '.md', '.pdf', '.url', '.html', '.rtf', '.docx') { continue }
+            if ($rel -notmatch '[\\/]' -and $f.Extension -in '.txt', '.md', '.pdf', '.url', '.html', '.rtf', '.docx', '.oiv') { continue }
             [pscustomobject]@{ From = $f.FullName; Rel = $rel }
         }
         return
@@ -209,10 +209,12 @@ function Get-Plan($dir, $archive = '') {
         return
     }
     # Plugins shipped as loose files, without a plugins folder
-    $main = @($files | Where-Object { $_.Name -match '^(AIDispatch|TACSIMS Casual Callouts|SuperCallouts|MCCallouts|CalloutInterface|RiskierTrafficStops|ImmersiveAmbientEvents|Smart ?Siren ?Cutout|Spotlight|EUPMenu)\.dll$' })
+    $main = @($files | Where-Object { $_.Name -match '^(AIDispatch|TACSIMS Casual Callouts|SuperCallouts|MCCallouts|CalloutInterface|RiskierTrafficStops|ImmersiveAmbientEvents|Smart ?Siren ?Cutout|Spotlight|EUPMenu|(LSPDFR ?)?Smart ?Pursuit|MTFO(v4)?|Legacy ?Radar|(Keep ?The ?Door ?Open|KTFDO) ?\w*|Background ?Radio ?Chatter|Chill ?LS ?Callouts|Kuchera ?Callouts)\.dll$' })
     if ($main.Count -eq 1) {
         $base = $main[0].Directory.FullName; $into = Get-PluginFolder $main[0].FullName
         foreach ($f in Get-ChildItem -LiteralPath $base -Recurse -File | Where-Object { '.txt', '.md', '.pdf', '.html', '.oiv' -notcontains $_.Extension }) {
+            # Shared libraries go beside the game
+            if ($main[0].Name -match '^(LSPDFR|Smart ?Pursuit|MTFO|Legacy|Keep|KTFDO|Background|Chill|Kuchera)' -and $f.Name -match '^(NAudio(\.\w+)?|RAGENativeUI|CalloutInterfaceAPI)\.dll$') { [pscustomobject]@{ From = $f.FullName; Rel = $f.Name }; continue }
             [pscustomobject]@{ From = $f.FullName; Rel = [IO.Path]::Combine($into, $f.FullName.Substring($base.Length).TrimStart('\', '/')) }
         }
         return
